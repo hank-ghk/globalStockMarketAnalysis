@@ -1,0 +1,71 @@
+# =============================================================================
+# Global Market Relay Pulse - Data Source Configuration
+# =============================================================================
+# 参考文档：doc/api.md 第 4 节、doc/technologyArchitecture.md 第 3.3-3.5 节
+
+#-----------------------------------------------------------------------------
+# Provider Chains (按数据类别配置 primary + fallback)
+#-----------------------------------------------------------------------------
+providers:
+  # A 股指数 / 个股（日线为主）
+  a_stock:
+    primary: akshare
+    fallback: []              # Task 1.7 完成后添加 tushare
+
+  # 海外指数：标普、纳指、日经等
+  overseas_index:
+    primary: yfinance
+    fallback: []
+
+  # 恒生指数（港股）- 有备源
+  hang_seng:
+    primary: yfinance
+    fallback: [akshare]
+
+  # 离岸人民币 USD/CNH - 有备源
+  fx:
+    primary: yfinance
+    fallback: [akshare]
+
+  # 北向资金（单点风险：无免费备源）
+  northbound_funds:
+    primary: akshare
+    fallback: []              # ⚠️ health_panel.py 需标注此数据为"Single Point of Risk"
+
+  # A 股分钟线 / 夜盘期指（单点风险）
+  a_stock_minute:
+    primary: akshare
+    fallback: []
+
+
+#-----------------------------------------------------------------------------
+# Retry Policy (请求失败重试)
+#-----------------------------------------------------------------------------
+retry:
+  max_attempts: 3             # 最大尝试次数
+  backoff_seconds: 2          # 指数退避基础时间（秒）
+
+
+#-----------------------------------------------------------------------------
+# Rate Limiting (按 Provider QPS 限制，避免被封禁)
+#-----------------------------------------------------------------------------
+rate_limit:
+  akshare:
+    qps: 1                    # AkShare：保守估计 1QPS
+  yfinance:
+    qps: 2                    # YFinance：较宽松但仍需限速
+  tushare:
+    qps: 2
+
+
+#-----------------------------------------------------------------------------
+# Cache TTL (DuckDB/Parquet 缓存过期时间，单位：秒)
+#-----------------------------------------------------------------------------
+cache:
+  backend: duckdb             # 可选："duckdb" 或 "parquet"
+  path: "./data/cache.db"     # DuckDB 文件路径（相对于项目根目录）
+
+  ttl_seconds:                # 按数据粒度区分 TTL
+    "1d": 3600               # 日线：1 小时内直接返回缓存
+    "1m": 60                 # 分钟线：1 分钟内有效，伪实时场景下更敏感
+    "5m": 300                # 5 分钟线（暂未启用）

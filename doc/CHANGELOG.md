@@ -6,20 +6,45 @@ All notable changes to this project will be documented in this file. 该文档�
 
 ## [Unreleased] - 2026-07-11（进行中）
 
-### 📝 Documentation Complete（文档体系完成）
-- ✅ `design.md` — 项目定位与目标定义  
-- ✅ `api.md` — 精确的接口函数签名契约  
-- ✅ `technologyArchitecture.md` — 系统分层架构说明  
-- ✅ `developPlan.md` — 按阶段拆解的任务清单 + 验收标准  
-- ✅ `glossary.md` — 统一术语表，防止跨 session 理解偏差  
-- ✅ `test-plan.md` — Mock/覆盖率/AI self-verify规范
-- ✅ `AGENTS.md` — AI coding agent行为规范与禁止事项清单  
-- ✅ `.env.example + security.md` — API Key管理与敏感信息保护指南  
-- ✅ `deployment.md` — Docker 本地开发 / CI Pipeline说明  
+### ✅ Completed Tasks（已完成任务）
 
-### 🚧 Current Status（当前状态）
-- **Phase**: Pre-development (文档体系已完成，代码待实现)  
-- **Next Task**: `Task 0.1` — Initialize project structure according to `technologyArchitecture.md`
+**Task 0.1: Initialize Project Structure (初始化项目结构)** — *Completed*
+- ✓ Created directory structure per `technologyArchitecture.md` Section 2:
+  ```
+  config/          # data_sources.yaml, symbol_mapping.yaml
+  src/providers/   # Data source abstraction layer
+  src/sync/        # Collection & time alignment layer  
+  src/storage/     # DuckDB storage
+  src/analysis/    # PCR/Acceleration/Rolling CCF models
+  src/viz/         # Streamlit dashboard
+  tests/*/         # Unit test directories + fixtures/
+  data/            # Cache storage (gitignored)
+  scripts/         # One-time utility scripts
+  ```
+- ✓ Created all `__init__.py` files for Python packages
+- ✓ Created `requirements.txt` with dependencies per `technologyArchitecture.md` Section 8:
+  - Core: pandas, numpy, scipy, statsmodels, pydantic>=2.0
+  - Storage: duckdb>=0.9
+  - Data Sources: akshare, yfinance (tushare reserved for Phase 5)  
+  - Visualization: streamlit>=1.30
+  - Testing: pytest-cov, responses (for mocking HTTP in provider tests)
+- ✓ Created `config/data_sources.yaml` with ProviderChain/Retry/RateLimit/Cache config
+- ✓ Created `config/symbol_mapping.yaml` with initial symbol mappings:
+  - A 股：上证综指，创业板指，沪深 300
+  - 港股：恒生指数（含 yfinance + akshare 备源）  
+  - 美股：SPY(标普), QQQ(纳指)
+  - 外汇：USD/CNH
+
+### 📝 Documentation Complete（文档体系完成）
+- ✅ `design.md` — Project positioning & goals  
+- ✅ `api.md` — Precise function signatures, data models, exception contracts  
+- ✅ `technologyArchitecture.md` — System architecture layers & directory structure  
+- ✅ `developPlan.md` — Phase/task breakdown with acceptance criteria  
+- ✅ `glossary.md` — Unified terminology definitions  
+- ✅ `test-plan.md` — Mock/Fixture/Coverage/AI self-verify specifications
+- ✅ `AGENTS.md` — AI coding agent behavior rules & forbidden practices  
+- ✅ `.env.example + security.md` — API Key management, sensitive info protection  
+- ✅ `deployment.md` — Docker/local development/CI pipeline guide  
 
 ---
 
@@ -28,15 +53,20 @@ All notable changes to this project will be documented in this file. 该文档�
 以下阶段将在后续开发中逐步完成：
 
 ### Phase 0: Project Scaffolding
-- [ ] Task 0.1: Init project structure  
-- [ ] Task 0.2: Define global exception types  
-- [ ] Task 0.3: Unified Schema (pydantic models)  
+- [x] **Task 0.1**: Init project structure with __init__.py files  
+- [ ] Task 0.2: Define global exception types (`src/exceptions.py`)  
+- [ ] Task 0.3: Unified Schema (Freq/OHLCVRecord/SentimentRecord pydantic models)  
 
 --- 
 
-**PhaseData Source Abstraction Layer（核心可插拔架构验证）**
-```[ ]Task 1:.DataProvider ABC base class [] TaslkSymbol mapping mechanism[]TaskAkShareProvider implementationwith mock tests[]Tas4k YFinance Provider implemetation [] Task5Rate limiter& cache middleware [] TskCircuitBreaker & health check[TaRegistry/ProviderChain w/failover IT
-```
+### Phase 1: Data Source Abstraction Layer（核心可插拔架构验证）
+- [ ] Task 1.1: `DataProvider` ABC base class  
+- [ ] Task 1.2: Symbol mapping mechanism (`resolve_symbol()`)  
+- [ ] Task 1.3: AkShareProvider implementation with mock tests  
+- [ ] Task 1.4: YFinanceProvider implementation  
+- [ ] Task 1.5: Rate limiter & cache middleware  
+- [ ] Task 1.6: CircuitBreaker & health check  
+- [ ] Task 1.7: Registry/ProviderChain w/failover integration tests  
 
 --- 
 
@@ -44,38 +74,47 @@ All notable changes to this project will be documented in this file. 该文档�
 - [ ] Task 2.1: Time alignment utilities (UTC)  
 - [ ] Task 2.2: Repository layer implementation  
 
---- 
+---
 
 ### Phase 3: MVP — PCR/VIF Regression
-`[]Task 3.:Historical databackfill script[Task3.VItestimplementation [] Tas3PCRegressonmodel
+- [ ] Task 3.1: Historical data backfill script  
+- [ ] Task 3.2: VIF test (`calc_vif()`)  
+- [ ] Task 3.3: PCR regression model (`fit_pcr_model()`)
+
+--- 
+
+### Phase 4: Pseudo Real-time & Sentiment Analysis
+- [ ] Task 4.1: Acceleration model implementation  
+- [ ] Task 4.2: Minute-level polling mechanism  
+- [ ] Task 4.3: Streamlit Dashboard basic version  
+- [ ] Task 4.4: Data source health panel  
 
 ---
 
-##4.PseudoReal-time & Sentiment Analysis
-[Taskeeleratn model impementation [ ] Task 2.Minute-level polling mechanism  
-- `[TskStrmDashoard basicversion
-  
-`Phase5DeepAnalysis (RollingCCF)` 
-Task 1: Rolling CCF implementation  
-TaskkSector resonance visualization [] Ta.ushareProvier fallback
+### Phase 5: Deep Analysis (Rolling CCF)
+- [ ] Task 5.1: Rolling CCF implementation  
+- [ ] Task 5.2: Sector resonance visualization  
+- [ ] Task 5.3: TushareProvider fallback integration
 
 
 ---
 
 ## Release Notes Template（未来发布说明模板）  
 
-当项目达到可发布的里程碑时，使用以下格式：  
+**When reaching a releasable milestone, use this format:**
 
-###VersionX.Y.Z— YYYY-MM-DD`
-Features:*New AkShareProvider withfullmockcoverage* PCR/VIF regression model passed validation
+### Version X.Y.Z — YYYY-MM-DD
   
-Bug Fixes:  
-- Fixed timezone handling in `time_utils.to_utc()`
-  -Improved error messages for missing symbols
+**Features**:
+- New feature A with full test coverage
+  
+**Bug Fixes**:  
+- Fixed issue B in module C
+  
+**Breaking Changes**: 
+- API change description
 
-
-Breaking Changes:`TUSHARE_TOKEN env var is now requiredfor TushareProvider
 
 ---
 
-> Note:本项目采用纯 AI开发模式，所有代码提交应由AI agent依据`developPlan.md按任务顺序完成。每次 Task完成后在此文档对应阶段打勾.
+> **Note**: 本项目采用纯 AI 开发模式，所有代码提交应由 AI agent 依据 `developPlan.md` 按任务顺序完成。每次 Task 完成后在此文档对应阶段打勾。
