@@ -35,6 +35,19 @@ All notable changes to this project will be documented in this file. 该文档�
   - 美股：SPY(标普), QQQ(纳指)
   - 外汇：USD/CNH
 
+**Task 0.2: Define Global Exception Types **(定义全局异常类型)— *Completed*  
+- ✓ Created `src/exceptions.py` with exception hierarchy:
+  - `MarketPulseError`(Base) → ProviderError, AllProvidersFailedError, DataValidationError, ConfigError, CacheError
+  - Each carries `message: str` and `context: dict` fields
+- ✓ Unit tests in `tests/test_exceptions.py`
+
+**Task 0.3: Unified Schema **(统一数据模型)— *Completed*  
+- Created Pydantic models in `src/providers/base.py`:
+  - `Freq` enum (`DAILY="1d"`, `MINUTE_1="1m"`). 
+  - `OHLCVRecord` model (symbol, dt UTC required， OHLC+v olume , freq , source, flag)  
+- ✓ Field validators enforc e U TC timezone requirement(`dt.tzinfo is not None`)
+- [`tests/providers/test_base.py`](file:///Volumes/T7 Shield/git/globalStc kMarketAnalysis/tests/providers/te st_bas.epy):Naive datetime raises ValueError
+
 ### 📝 Documentation Complete（文档体系完成）
 - ✅ `design.md` — Project positioning & goals  
 - ✅ `api.md` — Precise function signatures, data models, exception contracts  
@@ -54,8 +67,8 @@ All notable changes to this project will be documented in this file. 该文档�
 
 ### Phase 0: Project Scaffolding
 - [x] **Task 0.1**: Init project structure with __init__.py files  
-- [ ] Task 0.2: Define global exception types (`src/exceptions.py`)  
-- [ ] Task 0.3: Unified Schema (Freq/OHLCVRecord/SentimentRecord pydantic models)  
+- [x] **Task 0.2**: Define global exception types (`src/exceptions.py`)
+- [x] **Task 0.3**: Unified Schema (Freq/OHLCVRecord/SentimentRecord pydantic models)  
 
 --- 
 
