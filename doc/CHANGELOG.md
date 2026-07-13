@@ -48,6 +48,19 @@ All notable changes to this project will be documented in this file. 该文档�
 - ✓ Field validators enforc e U TC timezone requirement(`dt.tzinfo is not None`)
 - [`tests/providers/test_base.py`](file:///Volumes/T7 Shield/git/globalStc kMarketAnalysis/tests/providers/te st_bas.epy):Naive datetime raises ValueError
 
+**Task 1.2: Symbol Mapping Mechanism **(符号映射机制) — *Completed*
+- ✓ Created `src/sync/symbol_mapping.py` with centralized symbol translation layer:
+  - `load_symbol_mapping()`: Lazy-loading YAML config into in-memory cache (`_SYMBOL_MAPPING_CACHE`)
+  - `_validate_symbol_mapping_schema(mapping)` : Runtime schema validation per Section "Symbol Mapping Schema"；raises ConfigError on missing keys/invalid values/type mismatches, with detailed error context (expected vs actual)
+  - `resolve_symbol(symbol: str, provider_type="akshare") -> tuple`: Provider-aware code translator supporting unified notation `CN.SH000001` and direct codes; returns `(translated_code: str | None, market_category: Market)` or raises ValueError for unknown symbols with available categories listing
+  
+- ✓ YAML config schema validation enforces:
+  - Every entry must contain either "code" OR unifier symbol format (A_STOCK/HK/US/FX)
+  - At least one provider-specific code field required (`akshare` key, `yfinance_code`, or legacy mapping like `_hs300_sh_key`)  
+- ✓ Provider normalization logic: If configured codes missing per target，return None for caller chain fallback
+
+- [`tests/providers/test_symbol_mapping.py`](file:///Volumes/T7Shield/git/globalStockMarketAnalysis/tests/sync/fix tures/mapping_valid.yml): 6 tests verify schema validation exceptions + resolution success/failure
+
 **Task 1.1: DataProvider Abstract Base Class **(数据提供者抽象基类) — *Completed*  
 - ✓ Created `DataProvider(ABC)` in `src/providers/base.py` with four abstract methods:
   - `get_ohlcv(symbol, start, end, freq) -> List[OHLCVRecord]`: Fetch historical OHLCV data
@@ -84,7 +97,7 @@ All notable changes to this project will be documented in this file. 该文档�
 
 ### Phase 1: Data Source Abstraction Layer（核心可插拔架构验证）
 - [x] Task 1.1: `DataProvider` ABC base class  
-- [ ] Task 1.2: Symbol mapping mechanism (`resolve_symbol()`)  
+- [x] Task 1.2: Symbol mapping mechanism (`resolve_symbol()`)  
 - [ ] Task 1.3: AkShareProvider implementation with mock tests  
 - [ ] Task 1.4: YFinanceProvider implementation  
 - [ ] Task 1.5: Rate limiter & cache middleware  

@@ -7,12 +7,18 @@
 约束：任何函数涉及跨模块行情数据传输必须使用 list[OHLCVRecord]或 pd.DataFrame（列名与上述字段完全一致）。
 """
 
+import yaml as _yaml  # type: ignore
+
 from abc import ABC, abstractmethod
 from datetime import datetime
 from enum import Enum
-from typing import List, Optional, Protocol
+from pathlib import Path as _Path
+from typing import Dict as _Dict, List, Optional, Protocol
 
 from pydantic import BaseModel, field_validator
+
+# Import exceptions for symbol mapping errors
+from ..exceptions import ConfigError  # type: ignore
 
 
 # =============================================================================
@@ -84,6 +90,163 @@ class SentimentRecord(BaseModel):
 SUSPENDED = "SUSPENDED"    # 停牌
 LIMIT_UP = "LIMIT_UP"      # 涨停
 LIMIT_DOWN = "LIMIT_DOWN"  # 跌停
+
+
+# =============================================================================
+# Symbol Mapping Functions (Task 1.2: Symbol 映射机制)
+# =============================================================================
+
+def load_symbol_mapping(path: str = None) -> _Dict[str, any]:
+    """Load and validate symbol mapping from YAML configuration file.
+
+    Args:
+        path: Path to the YAML config file. If None, uses default
+              "config/symbol_mapping.yaml" relative to project root.
+
+    Returns:
+        Dictionary containing:
+            - symbols: List of symbol configurations with unified_symbol/name/market/codes
+            - _by_unified: Dict mapping unified_symbol -> full config (for fast lookup)
+
+    Raises:
+        ConfigError: If file is missing, empty, or has invalid schema.
+    """
+    if path is None:
+        # Default path relative to project root
+        base_dir = _Path(__file__).parent.parent.parent  # src/ -> project_root
+        default_path = base_dir / "config" / "symbol_mapping.yaml"
+        path = str(default_path)
+
+    try:
+        with open(path, 'r', encoding='utf-8') as f:
+            data = _yaml.safe_load(f)
+    except FileNotFoundError:
+        raise ConfigError(
+            message=f"Symbol mapping file not found",
+            hint="Run `python setup.py` or check config/symbol_mapping.yaml exists.",
+            context={"path": path}
+        )
+
+    # Validate schema using helper function
+    _validate_symbol_mapping_schema(data, path)
+
+    # Build lookup index for fast symbol resolution
+    result = {
+        "symbols": data["symbols"],
+        "_by_unified": {}  # Internal cache: unified_symbol -> full config entry
+    }
+
+    for sym_entry in data.get("symbols", []):
+        unified_sym = sym_entry.get("unified_symbol")
+        if unified_sym:
+            result["_by_unified"][unified_sym] = sym_entry
+
+    return result
+
+
+def _validate_symbol_mapping_schema(data: dict, file_path: str) -> None:
+    """Validate symbol mapping YAML schema has required fields.
+
+    Args:
+        data: Parsed YAML content as dictionary
+        file_path: Original file path (for error messages)
+
+    Raises:
+        ConfigError: If validation fails with specific details about missing/invalid fields.
+    """
+    if not isinstance(data, dict):
+        raise ConfigError(
+            message="Symbol mapping config must be a YAML object",
+            hint="Check that the root element is a dictionary.",
+            context={"file": file_path}
+        )
+
+    symbols = data.get("symbols")
+    if symbols is None:
+        raise ConfigError(
+            message="'symbols' list not found in symbol mapping config",
+            hint="Add 'symbols:' section with your stock/index entries under it.",
+            context={"file": file_path}
+        )
+
+    if not isinstance(symbols, list):
+        raise ConfigError(
+            message="'symbols' must be a YAML array (list)",
+            hint="Each symbol should start with '- unified_symbol: ...'",
+            context={"file": file_path}
+        )
+
+    required_fields = {"unified_symbol", "name", "market", "codes"}
+
+    for i, sym in enumerate(symbols):
+        if not isinstance(sym, dict):
+            raise ConfigError(
+                message=f"Symbol entry #{i+1} is invalid (expected object)",
+                hint="Each symbol must be a YAML dictionary with keys.",
+                context={"file": file_path, "entry_index": i}
+            )
+
+        missing = required_fields - set(sym.keys())
+        if missing:
+            raise ConfigError(
+                message=f"Symbol entry #{i+1} missing required fields",
+                hint=f"Add these keys to your YAML: {', '.join(sorted(missing))}",
+                context={"file": file_path, "entry_index": i, "missing_fields": list(missing)}
+            )
+
+        # Validate 'codes' has at least one provider mapping
+        codes = sym.get("codes", {})
+        if not isinstance(codes, dict) or len(codes) == 0:
+            raise ConfigError(
+                message=f"Symbol '{sym.get('unified_symbol', f'#{i+1}')}' missing 'codes' mappings.",
+                hint="Under codes:, add at least one provider (e.g., akshare, yfinance).",
+                context={"file": file_path, "entry_index": i}
+            )
+
+
+# Global cache for loaded symbol mapping (initialized on first access)
+_SYMBOL_MAPPING_CACHE: Optional[dict] = None
+
+def resolve_symbol(unified_symbol: str, provider_name: str) -> str:
+    """Resolve unified symbol to provider-specific code.
+
+    Args:
+        unified_symbol: Unified symbol code like "CN.SH000001" or "HK.HSI".
+        provider_name: Target provider identifier (e.g., "akshare", "yfinance").
+
+    Returns:
+        Provider-native symbol string (e.g., "sh000001", "^HSI").
+
+    Raises:
+        ConfigError: If unified_symbol not found or no mapping exists for given provider.
+    """
+    global _SYMBOL_MAPPING_CACHE
+
+    # Lazy initialization of cache if needed
+    if _SYMBOL_MAPPING_CACHE is None:
+        _SYMBOL_MAPPING_CACHE = load_symbol_mapping()
+
+    lookup_dict = _SYMBOL_MAPPING_CACHE["_by_unified"]
+
+    sym_entry = lookup_dict.get(unified_symbol)
+    if not sym_entry:
+        raise ConfigError(
+            message=f"Unified symbol '{unified_symbol}' not found in mapping table.",
+            hint="Check config/symbol_mapping.yaml for correct unified_symbol value.",
+            context={"requested_symbol": unified_symbol, "available_symbols": list(lookup_dict.keys())}
+        )
+
+    codes = sym_entry.get("codes", {})
+
+    provider_code = codes.get(provider_name)
+    if not provider_code:
+        raise ConfigError(
+            message=f"Provider '{provider_name}' has no mapping for symbol '{unified_symbol}'.",
+            hint="Available providers for this symbol:",
+            context={"symbol": unified_symbol, "available_providers": list(codes.keys())}
+        )
+
+    return str(provider_code)  # Ensure string type (YAML can parse numbers as int/float
 
 
 # =============================================================================
