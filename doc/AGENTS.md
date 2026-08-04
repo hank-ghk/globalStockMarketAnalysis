@@ -92,3 +92,12 @@ ruff check src/
 - ❌ Provider层单测依赖真实网络请求
 - ❌ 未列验收标准结果就声称任务完成
 - ❌ 遇到文档歧义时自行假设并静默处理
+- ❌ 在 `analysis/` / `viz/` / `sync/` 层把 `source` 字段用于任何业务计算（如按来源加权、分组统计）——`source` 仅允许用于溯源展示与排查，见 `glossary.md` 对应条目
+
+## 9. 提交前自检清单（每次改动后逐项确认）
+
+- [ ] `grep -rn "import akshare\|import yfinance\|import tushare" src/analysis/ src/viz/ src/sync/` 无输出（数据源隔离）
+- [ ] `grep -rn "\.source\b" src/analysis/ src/viz/` 无输出（source 不参与业务计算）
+- [ ] `grep -rn "datetime.now()" src/` 无裸调用（时区强制 UTC，需经 pytz）
+- [ ] `grep -rn "except Exception" src/` 无裸吞异常（须按 api.md 第10节异常契约处理）
+- [ ] `grep -rn '"1d"\|"1m"' src/` 中无裸字符串频率（须用 `Freq` 枚举）

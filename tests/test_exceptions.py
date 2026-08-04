@@ -8,6 +8,7 @@ from src.exceptions import (
     DataValidationError,
     ConfigError,
     CacheError,
+    InsufficientDataError,
 )
 
 
@@ -123,6 +124,33 @@ class TestCacheError:
         assert "Cache file corrupted" in str(err)
 
 
+class TestInsufficientDataError:
+    """Test InsufficientDataError class for analysis input validation."""
+
+    def test_initialization_with_row_counts(self):
+        """Exception captures expected/actual row counts for diagnostics."""
+        err = InsufficientDataError(
+            "Not enough trading days for PCR model",
+            expected_rows=60,
+            actual_rows=25,
+            context={"symbol": "CN.SH000001"},
+        )
+        assert err.context["expected_rows"] == 60
+        assert err.context["actual_rows"] == 25
+        assert err.context["symbol"] == "CN.SH000001"
+
+    def test_str_output_contains_message(self):
+        """str() output includes the error message."""
+        err = InsufficientDataError("Not enough rows", expected_rows=60, actual_rows=10)
+        assert "Not enough rows" in str(err)
+        assert "expected_rows" in str(err)
+
+    def test_initialization_without_row_counts(self):
+        """Exception works without row count details."""
+        err = InsufficientDataError("Not enough data")
+        assert err.message == "Not enough data"
+
+
 class TestExceptionHierarchy:
     """Test that all exceptions inherit from MarketPulseError correctly."""
 
@@ -130,14 +158,14 @@ class TestExceptionHierarchy:
         """All custom exceptions are subclasses of MarketPulseError."""
         err_types = [
             ProviderError, AllProvidersFailedError, DataValidationError,
-            ConfigError, CacheError
+            ConfigError, CacheError, InsufficientDataError
         ]
         for err_type in err_types:
             assert issubclass(err_type, MarketPulseError), f"{err_type.__name__} must inherit from MarketPulseError"
 
     def test_all_exceptions_catchable_as_market_pulse_error(self):
         """All exceptions can be caught as MarketPulseError."""
-        for err_class in [ProviderError, AllProvidersFailedError, DataValidationError, ConfigError, CacheError]:
+        for err_class in [ProviderError, AllProvidersFailedError, DataValidationError, ConfigError, CacheError, InsufficientDataError]:
             try:
                 raise err_class("test")
             except MarketPulseError:

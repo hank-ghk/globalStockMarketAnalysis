@@ -22,7 +22,7 @@ class Freq(str, Enum):
 class OHLCVRecord(BaseModel):
     symbol: str              # 统一代码，如 "CN.SH000001"
     dt: datetime              # 必须为UTC，tzinfo不可为None
-    open: float | None = None
+    open_: float | None = None  # 开盘价（命名为open_避免与内置函数open冲突）
     high: float | None = None
     low: float | None = None
     close: float | None = None
@@ -247,14 +247,32 @@ def get_all_provider_status() -> dict[str, ProviderHealthState]:
 文件：`src/providers/middleware.py`
 
 ```python
+class GlobalRateLimiter:
+    """全局限流协调器（单例）。以底层 SDK 名为粒度共享令牌桶，
+    确保多个 data_category 共用同一 Provider 时请求总量不超过其 QPS 阈值。"""
+
+    def acquire(self, provider_name: str, timeout_seconds: float = 5.0) -> bool:
+        """
+        尝试获取令牌；超时返回 False（调用方抛 ProviderError 或跳过本轮请求）。
+        不允许无限等待导致请求风暴。
+        """
+
+    def release(self, provider_name: str) -> None:
+        """归还令牌（令牌桶实现无需显式释放时保留为兼容占位）"""
+
+
 def rate_limited(provider_name: str):
-    """装饰器，按 data_sources.yaml 中 rate_limit 配置节流"""
+    """
+    装饰器，按 data_sources.yaml 中 rate_limit 配置节流。
+    内部必须经过 GlobalRateLimiter（全局共享），而非 Provider 实例私有限流。
+    超时抛 ProviderError（context 含 provider_name 与 qps 配置）。
+    """
     ...
 
 def cache_first(freq: Freq):
     """
     装饰器，作用于 get_ohlcv 类方法。
-    查询DuckDB缓存 -> 命中且未过期直接返回 -> 未命中调用被装饰函数并写入缓存。
+    查询DuckDB缓存 -> 命中且未过期直接返回 -> 未命中调用被装饰函数并写入缓存（UPSERT语义）。
     缓存key格式: f"{symbol}_{freq.value}_{start.date()}_{end.date()}"
     """
     ...
@@ -267,25 +285,72 @@ def cache_first(freq: Freq):
 文件：`src/sync/repository.py`——**分析层与可视化层只允许调用这一层，不允许直接调用 Provider 或 Registry**
 
 ```python
+class DataStatus(str, Enum):
+    OK = "OK"                # 数据完整获取（主源成功）
+    DEGRADED = "DEGRADED"    # 主源失败，经 fallback 获取成功
+    MISSING = "MISSING"      # 主源+全部备源失败，返回空df
+
 def fetch_ohlcv(
     unified_symbol: str,
     start: datetime,
     end: datetime,
     freq: Freq,
-) -> pd.DataFrame:
+    exclude_suspended: bool = True,
+) -> tuple[pd.DataFrame, DataStatus]:
     """
-    返回列: [symbol, dt, open, high, low, close, close_adj, volume, freq, source, flag]
-    dt列为UTC，index为dt升序排列的RangeIndex（不设为DataFrame index）。
+    返回 (df, status)：
+        df 列: [symbol, dt, open_, high, low, close, close_adj, volume, freq, source, flag]
+        dt列为UTC，index为dt升序排列的RangeIndex（不设为DataFrame index）。
     内部自动判断data_category（依据symbol_mapping中的market字段）并调用对应ProviderChain。
+    exclude_suspended=True 时剔除 flag == "SUSPENDED" 的行（默认行为）；
+    LIMIT_UP/LIMIT_DOWN 行保留（价格数据有效，极端涨跌本身是信号）。
+    status 供 viz 层优雅降级展示：MISSING 时 df 为空 DataFrame（列名保持完整）。
+    异常:
+        ConfigError: symbol 映射缺失等配置问题（与数据源故障区分，直接上抛）
     """
     ...
 
-def fetch_sentiment(indicator_name: str, start: datetime, end: datetime) -> pd.DataFrame:
-    """返回列: [indicator_name, dt, value, source]"""
+def fetch_sentiment(indicator_name: str, start: datetime, end: datetime) -> tuple[pd.DataFrame, DataStatus]:
+    """返回 (df, status)；df 列: [indicator_name, dt, value, source]"""
     ...
 
 def to_local_time(df: pd.DataFrame, dt_col: str = "dt", tz: str = "Asia/Shanghai") -> pd.DataFrame:
     """仅供viz层调用，将UTC列转换为指定时区，返回新DataFrame（不修改原df）"""
+    ...
+```
+
+文件：`src/sync/trading_calendar.py`（跨市场交易日对齐）
+
+```python
+def align_trading_days(
+    df: pd.DataFrame,
+    on_col: str = "dt",
+    target_market: str = "A股",
+    ffilled_cols: list[str] | None = None,
+) -> pd.DataFrame:
+    """
+    以 target_market 的交易日为基准对齐多市场序列（同 df 内多标的或多列时由调用方先合并）。
+    对 ffilled_cols 中的列做前向填充（仅限指数类序列）；对齐后仍缺失的行剔除。
+    返回按 dt 升序的对齐后 DataFrame；行数不足时由分析层入口抛 InsufficientDataError。
+    异常:
+        ConfigError: target_market 不在 symbol_mapping.yaml 的 market 枚举中
+    """
+    ...
+```
+
+文件：`src/sync/scheduler.py`（伪实时轮询调度器，阶段4实现）
+
+```python
+def start_polling(interval_seconds: int = 60) -> None:
+    """启动后台轮询线程。interval 从 data_sources.yaml 读取，热重载后自动应用新间隔。
+    重复调用（已在运行）为幂等 no-op。"""
+    ...
+
+def stop_polling() -> None:
+    """停止轮询线程；未启动时 no-op。"""
+
+def get_latest_snapshot(symbol: str) -> pd.DataFrame | None:
+    """返回最近一次成功轮询的快照（单行df）；从未成功轮询过该symbol时返回None。"""
     ...
 ```
 
@@ -296,8 +361,17 @@ def to_local_time(df: pd.DataFrame, dt_col: str = "dt", tz: str = "Asia/Shanghai
 文件：`src/analysis/pcr_model.py`
 
 ```python
-def calc_vif(df: pd.DataFrame, feature_cols: list[str]) -> pd.DataFrame:
-    """返回列 [feature, vif]，vif>10通常视为高共线性"""
+class PCRResult:
+    """fit_pcr_model 返回值。risk_factor_scores 为全局风险因子得分序列（按dt）。"""
+    risk_factor_scores: pd.Series
+    coefficients: dict          # {feature: coeff}
+    r_squared: float
+    dropped_features: list[str] # 被VIF剔除的高共线性变量
+    trained_at: datetime        # 训练时间（UTC），供模型持久化 metadata 使用
+
+def calc_vif(df: pd.DataFrame, feature_cols: list[str], min_rows: int = 30) -> pd.DataFrame:
+    """返回列 [feature, vif]，vif>10通常视为高共线性。
+    行数 < min_rows 时抛 InsufficientDataError（见第10节异常契约）。"""
     ...
 
 def fit_pcr_model(
@@ -305,10 +379,13 @@ def fit_pcr_model(
     target_col: str,
     feature_cols: list[str],
     vif_threshold: float = 10.0,
-) -> "PCRResult":
+    min_rows: int = 60,
+) -> PCRResult:
     """
     先对feature_cols做VIF检验剔除高共线性变量，再做主成分回归。
-    返回 PCRResult(risk_factor_scores: pd.Series, coefficients: dict, r_squared: float, dropped_features: list[str])
+    输入 df 必须已通过 trading_calendar.align_trading_days 对齐（不允许含NaN）。
+    行数 < min_rows 或剔除后无剩余变量时抛 InsufficientDataError（不静默返回错误结果）。
+    收益率计算使用 close_adj 列（调用方负责构造），不允许用 close。
     """
     ...
 ```
@@ -316,6 +393,11 @@ def fit_pcr_model(
 文件：`src/analysis/acceleration_model.py`
 
 ```python
+class DirectionSignal(str, Enum):
+    BULLISH = "BULLISH"
+    BEARISH = "BEARISH"
+    NEUTRAL = "NEUTRAL"
+
 def calc_momentum(price_series: pd.Series, window: int = 5) -> pd.Series:
     """(P_t - P_t-window) / P_t-window"""
     ...
@@ -324,8 +406,9 @@ def calc_acceleration(price_series: pd.Series, window: int = 5) -> pd.Series:
     """momentum_t - momentum_t-1"""
     ...
 
-def get_direction_signal(acceleration_series: pd.Series, threshold: float) -> str:
-    """返回 "BULLISH" / "BEARISH" / "NEUTRAL" """
+def get_direction_signal(acceleration_series: pd.Series, threshold: float) -> DirectionSignal:
+    """返回 DirectionSignal 枚举（BULLISH / BEARISH / NEUTRAL），禁止返回裸字符串。
+    行数 < window + 5 时抛 InsufficientDataError。"""
     ...
 ```
 
@@ -341,6 +424,27 @@ def rolling_ccf(
     """
     返回列 [dt, best_lag, max_corr]，滚动窗口内计算-max_lag到+max_lag的互相关，
     取相关系数绝对值最大处的lag作为best_lag。
+    best_lag 符号约定（实现与调用方必须遵守）：**正值为 series_a 领先 series_b**（best_lag = +k
+    表示 series_a 在 k 期前的变化与 series_b 当前值相关，即 a 是领先指标），负值反之。
+    行数 < window + 2*max_lag 时抛 InsufficientDataError。
+    """
+    ...
+```
+
+文件：`src/storage/model_store.py`（模型持久化，阶段3实现）
+
+```python
+def save_model(model_type: str, symbol: str, payload: dict, metadata: dict) -> str:
+    """
+    写入 data/models/{model_type}_{symbol}_{trained_at:%Y%m%d}.json。
+    payload 为模型产物（如PCRResult的系数），metadata 必须含 trained_at / model_version / data_range。
+    返回写入的文件路径。异常: CacheError（磁盘写入失败）
+    """
+
+def load_model(model_type: str, symbol: str, model_version: str) -> dict | None:
+    """
+    读取该 symbol 最新的 {model_type} 模型；model_version 不匹配时记录日志并返回 None
+    （调用方回退到重新训练）。无模型文件时返回 None，不抛异常。
     """
     ...
 ```
@@ -366,8 +470,9 @@ def render_health_panel() -> None:
 | 异常类型 | 抛出层级 | 调用方处理方式 |
 | :--- | :--- | :--- |
 | `ProviderError` | Provider内部 | Registry捕获，触发fallback |
-| `AllProvidersFailedError` | Registry | 上抛至Repository，Repository记录日志后继续上抛（不静默吞掉） |
+| `AllProvidersFailedError` | Registry | Repository捕获，返回 `(空df, DataStatus.MISSING)`；不再上抛给调用方（优雅降级，见 technologyArchitecture.md 第7.1节）。Repository记录日志 |
 | `DataValidationError` | Provider数据校验 | 视为该次请求失败，等同ProviderError处理，触发fallback |
-| `ConfigError` | 启动时/Registry初始化 | 直接中断程序启动，不允许运行时静默忽略配置错误 |
+| `ConfigError` | 启动时/Registry初始化 | 直接中断程序启动，不允许运行时静默忽略配置错误；热重载失败时保留旧配置并记录日志（不中断运行） |
+| `InsufficientDataError` | 分析层入口 | 上抛至调用方（Dashboard显示"数据不足，无法计算"提示），不返回无意义的数值结果 |
 
 所有异常必须携带可读的 `message` 与原始上下文（如 provider名称、symbol、时间范围），便于日志排查。

@@ -3,7 +3,8 @@
     "allow": [
       "Bash(od *)",
       "Bash(python *)",
-      "Bash(python3 *)"
+      "Bash(python3 *)",
+      "computer_use__get_config"
     ]
   },
   "$version": 4

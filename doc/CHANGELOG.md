@@ -59,7 +59,7 @@ All notable changes to this project will be documented in this file. 该文档�
   - At least one provider-specific code field required (`akshare` key, `yfinance_code`, or legacy mapping like `_hs300_sh_key`)  
 - ✓ Provider normalization logic: If configured codes missing per target，return None for caller chain fallback
 
-- [`tests/providers/test_symbol_mapping.py`](file:///Volumes/T7Shield/git/globalStockMarketAnalysis/tests/sync/fix tures/mapping_valid.yml): 6 tests verify schema validation exceptions + resolution success/failure
+- [`tests/providers/test_symbol_mapping.py`](file:///Volumes/T7Shield/git/globalStockMarketAnalysis/tests/providers/test_symbol_mapping.py): 6 tests verify schema validation exceptions + resolution success/failure
 
 **Task 1.1: DataProvider Abstract Base Class **(数据提供者抽象基类) — *Completed*  
 - ✓ Created `DataProvider(ABC)` in `src/providers/base.py` with four abstract methods:
@@ -70,6 +70,37 @@ All notable changes to this project will be documented in this file. 该文档�
 - ✓ Class attributes: `name` (provider identifier), `priority` (lower = higher priority for failover)
 - ✓ ABC enforcement verified: Direct instantiation raises `TypeError`  
 - ✓ Full test coverage in [`tests/providers/test_base.py`](file:///Volumes/T7Shield/git/globalStockMarketAnalysis/tests/providers/test_base.py): 4 tests passed
+
+### 🔧 Design Review Fixes（设计审查优化 — 2026-08-04）
+
+对 `doc/` 全部文档做设计审查后的修订，涉及 22 项优化点：
+
+**文档纠错**
+- ✅ `design.md`：修复 `technologyArtitecthre.md` → `technologyArchitecture.md`、`devlopePlan.mk` → `developPlan.md` 共 3 处拼写错误；修正分析模型文档节号引用（第 3 节 → 第 6 节）
+- ✅ `README.md`：文档索引表补充 `CHANGELOG.md` / `security.md` / `deployment.md`；文档权威等级明确为 api.md > technologyArchitecture.md > design.md 的裁决顺序；开发进度更新（阶段0打勾，阶段1标注部分完成）
+- ✅ `deployment.md`：重写损坏的 Dockerfile / Docker Compose / CI YAML 格式（命令拼接错误、缩进混乱），补充 cleanup 定时任务
+
+**数据模型统一**
+- ✅ 统一字段命名：DuckDB 表结构 `datetime` → `dt`（与 pydantic model 一致）；`open` → `open_`（api.md 同步代码实际字段名，避免与内置函数冲突）
+- ✅ `src/providers/base.py`：`Freq` 枚举补全 `MINUTE_5="5m"` 与 `TICK="tick"`（与 api.md 4 值定义一致，为预留粒度）
+
+**架构设计补全**（technologyArchitecture.md / api.md / glossary.md）
+- ✅ 数据质量验证层：分析入口 `min_rows` 校验 + 新增 `InsufficientDataError` 异常（src/exceptions.py + 测试）
+- ✅ `flag` 过滤责任明确：`SUSPENDED` 由 Repository 剔除（`exclude_suspended=True` 默认），涨跌停行保留
+- ✅ 优雅降级：Repository 返回 `(df, DataStatus)`（OK/DEGRADED/MISSING），Dashboard 显示缺失警告而非整体报错
+- ✅ 模型持久化：`data/models/` + `model_store.py`（save/load + model_version 校验）
+- ✅ 配置热重载：Registry 基于 mtime 惰性检查，重建失败保留旧配置
+- ✅ 调度/编排层：`src/sync/scheduler.py` 后台线程轮询（30-60 秒可配置）
+- ✅ 交易日对齐：`src/sync/trading_calendar.py`（跨市场假期差异 ffill 对齐）
+- ✅ 全局限流协调：`GlobalRateLimiter` 以底层 SDK 名为粒度共享令牌桶
+- ✅ 数据写入 UPSERT 语义 + 数据清理 TTL（`scripts/cleanup.py`）
+- ✅ 结构化日志：logger 命名规范、结构化字段、JSON 输出开关
+- ✅ 方向信号改 `DirectionSignal` 枚举（非裸字符串）；`best_lag` 符号约定明确（正值 = series_a 领先）
+- ✅ `source` 字段防护：AGENTS.md 新增禁止事项 + 提交前自检清单（grep 命令）
+
+**测试策略补全**（test-plan.md）
+- ✅ 新增第 8 节：性能与负载测试（轮询延迟、缓存命中快速路径、并发间隔）
+- ✅ 新增第 9 节：数据漂移与数据源变更检测（fixture 稳定性、数值域、日期倒退）
 
 ### 📝 Documentation Complete（文档体系完成）
 - ✅ `design.md` — Project positioning & goals  

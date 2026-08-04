@@ -54,7 +54,7 @@
 | **Momentum（动量）** | 价格在过去N期的变化率，`(P_t - P_t-n) / P_t-n` | `calc_momentum()` | 本项目特指价格动量，不涉及成交量加权 |
 | **Acceleration（加速度）** | 动量的一阶差分，`momentum_t - momentum_t-1` | `calc_acceleration()` | 是"动量变化的变化"，不是价格本身的二阶导数 |
 | **Rolling CCF (滚动互相关函数)** | 在滑动时间窗口内计算两个序列在不同滞后阶数下的相关系数 | `rolling_ccf()` | "滚动"指窗口随时间滑动，区别于对全样本只算一次的普通CCF |
-| **Lead-Lag（领先-滞后）关系** | 一个序列的变化领先/滞后于另一个序列的现象，用最优滞后阶数(best_lag)量化 | `rolling_ccf()` 返回的 `best_lag` | best_lag为正/负的符号约定需在实现时明确注释（如正值代表series_a领先series_b） |
+| **Lead-Lag（领先-滞后）关系** | 一个序列的变化领先/滞后于另一个序列的现象，用最优滞后阶数(best_lag)量化 | `rolling_ccf()` 返回的 `best_lag` | **符号约定已定**：`best_lag` 为正值代表 `series_a` 领先 `series_b`（a 是领先指标），负值反之。见 `api.md` 第 8 节，实现与调用方必须遵守，不允许再自行解释 |
 
 ---
 
@@ -65,3 +65,8 @@
 | **伪实时 (Pseudo-Realtime)** | 通过30-60秒间隔轮询模拟接近实时的效果，非真正的tick级推送 | `design.md` 第5节明确排除真实时 | 不要在代码注释里写"real-time"，容易误导后续维护者以为支持真正实时推送 |
 | **Cache-first（缓存优先）策略** | 请求数据时先查本地缓存，未命中或过期才请求数据源 | `middleware.py` 的 `cache_first` 装饰器 | 与"仅缓存"不同，缓存过期后仍会请求最新数据，不是永久使用旧数据 |
 | **纯AI开发** | 本项目全部代码实现由AI编码agent完成，文档需达到"零歧义"标准，不依赖人工口头澄清 | 贯穿全部文档的写作要求 | 不代表不需要人工验收，人工仍需审查AI agent的产出是否符合验收标准 |
+| **DataStatus（数据状态）** | 每类数据获取结果的健康标注：`OK`（主源成功）/ `DEGRADED`（fallback成功）/ `MISSING`（全部失败） | `repository.fetch_ohlcv` 返回的 `(df, status)` | 供 viz 层优雅降级展示，不是错误码——`MISSING` 仍返回空 DataFrame，不抛异常 |
+| **优雅降级 (Graceful Degradation)** | 部分数据源不可用时，Dashboard 展示剩余可用数据并明确标注缺失项，而非整体报错 | `technologyArchitecture.md` 第 7.1 节 | 与"静默跳过"的区别：缺失必须**显式可见**（警告横幅），不允许用户误以为数据完整 |
+| **UPSERT（幂等写入）** | 主键冲突时覆盖更新，保证重复写入（回填+采集重叠）不报错 | `duckdb_store` 写入语义，`technologyArchitecture.md` 第 4.3 节 | 与"跳过已有行"不同：新数据覆盖旧数据，保证表中保留的是最新获取值 |
+| **InsufficientDataError（数据不足异常）** | 分析输入行数低于 `min_rows` 时抛出，防止用不足数据产出统计上无意义的结论 | `src/exceptions.py`，`api.md` 第 10 节 | 不是 Provider 故障——是分析层入口的防御性校验，调用方（Dashboard）应提示"数据不足"而非报错 |
+| **全局限流协调器 (GlobalRateLimiter)** | 以底层 SDK 名为粒度的全局共享令牌桶，多个 data_category 共用同一 Provider 时统一限流 | `middleware.py` 单例 | 与"每 Provider 实例独立限流"的区别：实例级限流会在多路并发时放大真实请求量 |

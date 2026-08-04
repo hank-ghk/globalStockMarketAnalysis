@@ -19,8 +19,15 @@
 | [`AGENTS.md`](./AGENTS.md) | AI 编码 agent 的行为规范：分层铁律、验证流程、禁止事项 | 每次新开发 session 必读 |
 | [`glossary.md`](./glossary.md) | 统一术语定义，防止跨 session 理解偏差 | 遇到术语不确定时查阅 |
 | [`test-plan.md`](./test-plan.md) | 测试分层、Mock 规范、覆盖率要求、验收汇报格式 | 写测试/验收任务完成情况时使用 |
+| [`CHANGELOG.md`](./CHANGELOG.md) | 开发进度记录：已完成任务、阶段打勾、版本变更历史 | 查看项目当前进度时查阅 |
+| [`security.md`](./security.md) | 凭证管理、日志脱敏、数据存储安全规范 | 实现涉及密钥/凭证的代码时必读 |
+| [`deployment.md`](./deployment.md) | 本地开发、Docker 容器化、CI/CD pipeline 配置 | 部署/运维时查阅 |
 
-**文档权威等级**：签名/数据结构/配置格式以 `api.md` 为准；架构分层以 `technologyArchitecture.md` 为准；两者与代码不一致时，先修文档、后改代码，不允许代码"悄悄"偏离文档。
+**文档权威等级**（冲突时按此顺序裁决，后者服从前者）：
+1. 签名/数据结构/配置格式以 `api.md` 为准
+2. 架构分层/目录结构/依赖方向以 `technologyArchitecture.md` 为准
+3. 业务背景/功能范围/成功标准以 `design.md` 为准
+4. `api.md` 与 `technologyArchitecture.md` 冲突时，以 `api.md` 为准（签名是代码的直接输入）；两者与代码不一致时，先修文档、后改代码，不允许代码"悄悄"偏离文档
 
 ---
 
@@ -106,14 +113,14 @@ Python 3.10+ / pandas, numpy, statsmodels（分析） / pydantic（Schema校验�
 
 当前处于阶段划分见 `developPlan.md`：
 
-- [ ] 阶段0：项目脚手架与基础设施
-- [ ] 阶段1：数据源抽象层（核心，验证可插拔架构）
+- [x] 阶段0：项目脚手架与基础设施（Task 0.1-0.3 已完成）
+- [ ] 阶段1：数据源抽象层（进行中：Task 1.1-1.2 已完成，1.3-1.7 待完成）
 - [ ] 阶段2：采集与时间对齐层 + 存储
 - [ ] 阶段3：MVP —— 数据验证与基础回归
 - [ ] 阶段4：伪实时化与情绪量化
 - [ ] 阶段5：深度分析与动态监测
 
-每个阶段完成后对照 `design.md` 第8节的项目级成功标准打勾。
+每个阶段完成后对照 `design.md` 第8节的项目级成功标准打勾。任务级完成状态以 `CHANGELOG.md` 为准。
 
 ---
 

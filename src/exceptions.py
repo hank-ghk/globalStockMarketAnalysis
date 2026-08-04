@@ -63,15 +63,27 @@ class ConfigError(MarketPulseError):
         super().__init__(message, ctx)
 
 
-# =============================================================================
-# Reserved for future expansion
-# =============================================================================
-
 class CacheError(MarketPulseError):
     """缓存读写错误（DuckDB/Parquet 文件损坏、权限问题等）"""
 
     def __init__(self, message: str, context=None):
         super().__init__(message, context or {})
+
+
+class InsufficientDataError(MarketPulseError):
+    """分析输入数据不足（行数低于 min_rows）。
+
+    在分析层入口抛出（api.md 第 8 节各模型入口），防止用不足数据产出统计上无意义的结论。
+    与 DataValidationError 的区别：后者是数据格式问题，前者是数据量不足。
+    """
+
+    def __init__(self, message: str, expected_rows=None, actual_rows=None, context=None):
+        ctx = (context or {}).copy()
+        if expected_rows is not None:
+            ctx["expected_rows"] = expected_rows
+        if actual_rows is not None:
+            ctx["actual_rows"] = actual_rows
+        super().__init__(message, ctx)
 
 
 # Alias for backward compatibility (if needed in future migration)

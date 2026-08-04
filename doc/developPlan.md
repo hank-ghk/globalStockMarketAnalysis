@@ -67,10 +67,11 @@
 - **依赖**：1.1, 1.2
 
 ### Task 1.5 限流与缓存中间件
-- **产出**：`src/providers/middleware.py`（`rate_limited` / `cache_first` 装饰器）；`src/storage/duckdb_store.py`（按 technologyArchitecture.md 第4节表结构建表）
+- **产出**：`src/providers/middleware.py`（`GlobalRateLimiter` 单例 + `rate_limited` / `cache_first` 装饰器）；`src/storage/duckdb_store.py`（按 technologyArchitecture.md 第4节表结构建表，写入走 UPSERT 语义）
 - **验收标准**：
   - [ ] 对同一 symbol/时间范围连续两次调用被装饰函数，第二次不触发真实Provider调用（mock验证call_count）
   - [ ] 限流装饰器在超过QPS时延迟或抛出可捕获异常，不导致请求风暴
+  - [ ] 集成测试：两个不同 data_category 的 chain 共用同一底层 Provider 时，请求总量受 `GlobalRateLimiter` 全局约束（非实例级叠加）
 - **依赖**：1.3, 1.4
 
 ### Task 1.6 CircuitBreaker 与健康检查
@@ -95,16 +96,18 @@
 ## 阶段 2：采集与时间对齐层 + 存储
 
 ### Task 2.1 时间对齐工具
-- **产出**：`src/sync/time_utils.py`（本地时区 <-> UTC 转换函数）
+- **产出**：`src/sync/time_utils.py`（本地时区 <-> UTC 转换函数）；`src/sync/trading_calendar.py`（按 api.md 第7节 `align_trading_days`，跨市场交易日对齐）
 - **验收标准**：
   - [ ] 覆盖冬令时/夏令时切换日期的转换测试用例（若涉及美股时区）
+  - [ ] 构造"A股休市、美股有数据"的日期序列，验证 `align_trading_days` 按目标市场交易日对齐、ffill 填补缺失、仍缺失行被剔除
 - **依赖**：0.3
 
 ### Task 2.2 Repository 层
 - **产出**：`src/sync/repository.py`（按 api.md 第7节 `fetch_ohlcv` / `fetch_sentiment` / `to_local_time`）
 - **验收标准**：
-  - [ ] `fetch_ohlcv` 返回的 DataFrame 列名与 api.md 第7节完全一致
+  - [ ] `fetch_ohlcv` 返回 `(df, status)` 元组，df 列名与 api.md 第7节完全一致（含 `open_`，不含 `datetime` 列名）
   - [ ] 集成测试：调用 `fetch_ohlcv` 两次（时间范围有重叠），验证第二次命中缓存（结合Task 1.5验证）
+  - [ ] 全链 Provider 失败时返回 `(空df, DataStatus.MISSING)` 而非抛出 `AllProvidersFailedError`（优雅降级，见 technologyArchitecture.md 第7.1节）
 - **依赖**：1.7, 2.1
 
 ---
@@ -128,7 +131,9 @@
 - **产出**：`fit_pcr_model` 完整实现
 - **验收标准**：
   - [ ] 在 Task 3.1 回填的真实历史数据上跑通，输出 `r_squared` 在合理区间（不要求达标数值，但不能是 NaN 或报错）
-  - [ ] 单测覆盖"全部变量共线性都很高，剔除后为空"的边界情况，应抛出明确异常而非静默返回错误结果
+  - [ ] 单测覆盖"全部变量共线性都很高，剔除后为空"的边界情况，应抛出 `InsufficientDataError` 而非静默返回错误结果
+  - [ ] 输入行数 < min_rows（默认60）时抛出 `InsufficientDataError`
+  - [ ] 输入须为 `align_trading_days` 对齐后的序列（不含 NaN）；含 NaN 时先剔除，剔除后仍不足则抛 `InsufficientDataError`
 - **依赖**：3.1, 3.2
 
 > **阶段3完成标志**：design.md 第8节"PCR/VIF回归模型在历史数据上跑通"可打勾。
@@ -138,16 +143,18 @@
 ## 阶段 4：伪实时化与情绪量化
 
 ### Task 4.1 加速度模型
-- **产出**：`src/analysis/acceleration_model.py` 完整实现
+- **产出**：`src/analysis/acceleration_model.py` 完整实现（含 `DirectionSignal` 枚举，见 api.md 第8节）
 - **验收标准**：
   - [ ] 用构造的单调上涨价格序列验证 Acceleration 符号符合预期
-  - [ ] 用构造的震荡序列验证 `get_direction_signal` 返回 `NEUTRAL`
+  - [ ] 用构造的震荡序列验证 `get_direction_signal` 返回 `DirectionSignal.NEUTRAL`（枚举，非裸字符串）
+  - [ ] 输入行数 < window+5 时抛出 `InsufficientDataError`
 - **依赖**：2.2
 
 ### Task 4.2 分钟级轮询机制
-- **产出**：`src/sync/repository.py` 扩展支持 `get_realtime_snapshot` 轮询封装
+- **产出**：`src/sync/scheduler.py`（按 api.md 第7节 `start_polling` / `stop_polling` / `get_latest_snapshot`，后台线程运行）
 - **验收标准**：
   - [ ] mock测试验证30-60秒轮询间隔可配置且生效
+  - [ ] 单标的失败不中断本轮其余标的；`stop_polling` 后线程退出无泄漏
 - **依赖**：4.1
 
 ### Task 4.3 Streamlit Dashboard 基础版

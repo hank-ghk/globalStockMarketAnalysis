@@ -26,9 +26,15 @@ from ..exceptions import ConfigError  # type: ignore
 # =============================================================================
 
 class Freq(str, Enum):
-    """Data frequency enumeration. 使用枚举而非字符串确保类型安全。"""
+    """Data frequency enumeration. 使用枚举而非字符串确保类型安全。
+
+    取值与 doc/api.md 第1节完全一致：1d / 1m / 5m / tick。
+    5m 与 tick 为预留粒度（当前场景仅使用 1d 与 1m），Provider 实现可暂不支持，但必须接受该枚举值。
+    """
     DAILY = "1d"      # 日线
-    MINUTE_1 = "1m"   # 分钟线（用于伪实时场景）
+    MINUTE_1 = "1m"   # 1分钟线（用于伪实时/加速度模型）
+    MINUTE_5 = "5m"   # 5分钟线（预留）
+    TICK = "tick"     # tick级（预留，当前明确不做tick级实时）
 
 
 # =============================================================================

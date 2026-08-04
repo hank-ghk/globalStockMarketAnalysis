@@ -1,6 +1,6 @@
 # Global Market Relay Pulse（全球股市接力脉搏）设计文档
 
-> 文档定位：说明"为什么做、做什么、不做什么"。不含具体实现细节（实现细节见 `technologyArtitecthre.md`），不含函数签名（见 `api.md`），不含任务拆分（见 `devlopePlan.mk`）。
+> 文档定位：说明"为什么做、做什么、不做什么"。不含具体实现细节（实现细节见 `technologyArchitecture.md`），不含函数签名（见 `api.md`），不含任务拆分（见 `developPlan.md`）。
 > 开发方式：**纯 AI 开发**——本项目全部代码由 AI 编码 agent（如 Claude Code）实现，无人工手写代码环节。因此本系列文档要求"零歧义"：任何需要人工口头澄清的地方，都视为文档缺陷。
 
 ---
@@ -61,7 +61,7 @@
 | 价格加速度模型 | 捕捉真实资金驱动的情绪爆发，过滤假突破 | 09:00-09:30 分钟级价格序列 | Acceleration 时间序列、方向信号 |
 | 滚动互相关 (Rolling CCF) | 监测板块间传导速度的动态变化 | 美股行业 ETF 与 A 股板块的日线/分钟线 | 动态 Lead-Lag 阶数序列 |
 
-具体数学公式与实现方式见 `technologyArtitecthre.md` 第 3 节。
+具体数学公式与实现方式见 `technologyArchitecture.md` 第 6 节。
 
 ## 8. 成功标准（Definition of Done，项目级）
 
@@ -69,4 +69,4 @@
 - [ ] 至少 2 个可互为备源的 Provider 实现完成，故障转移集成测试通过
 - [ ] PCR/VIF 回归模型在历史数据上跑通，且相关系数/回归结果可复现
 - [ ] Dashboard 可展示情绪传导链与背离告警，数据源健康状态可见
-- [ ] 全部功能由 AI agent 按 `devlopePlan.mk` 中的任务清单独立完成，无需人工手写代码介入
+- [ ] 全部功能由 AI agent 按 `developPlan.md` 中的任务清单独立完成，无需人工手写代码介入

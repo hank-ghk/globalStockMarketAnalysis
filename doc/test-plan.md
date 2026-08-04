@@ -129,3 +129,50 @@ akshare_provider.py: 85%
 ```
 
 **禁止**只写"已完成，测试通过"而不附带实际执行输出——这是纯AI开发场景下防止"幻觉式汇报"的关键防线。
+
+---
+
+## 8. 性能与负载测试（伪实时轮询场景）
+
+伪实时轮询（30-60 秒间隔）是本项目的常态运行模式，性能退化会直接影响用户看到的"实时性"。
+
+### 8.1 自动化性能测试（`tests/sync/test_scheduler_performance.py`）
+
+| 测试用例 | 场景 | 通过标准 |
+| :--- | :--- | :--- |
+| `test_poll_cycle_latency` | 20 个标的、单轮全量轮询（全部走 mock Provider + 缓存未命中） | 单轮耗时 < 15 秒（60 秒轮询间隔的 25% 预算，留出时间余量） |
+| `test_poll_cache_hit_fast_path` | 缓存全命中时的一轮轮询 | 单轮耗时 < 1 秒（不得因缓存查询成为瓶颈） |
+| `test_concurrent_poll_interval` | 轮询间隔 60 秒时，验证两轮之间不会被前一轮阻塞 | 无请求堆积：`GlobalRateLimiter` 排队时间不计入下轮延迟 |
+
+**注意**：性能断言用宽松阈值（数量级检查而非微基准），避免在 CI 环境波动下产生 flaky 失败；不引入 `time.sleep` 真实等待，用注入时钟或 mock 计时器。
+
+### 8.2 数据量级约束
+
+- 日线回填一年 ≈ 250 行/标的 × 10 个标的 ≈ 2500 行，DuckDB 查询必须毫秒级（索引覆盖）
+- 分钟级 90 天 ≈ 90 × 240 行/标的，全表查询不得因未分区导致秒级以上延迟（`technologyArchitecture.md` 第 4.2 节分区要求）
+
+---
+
+## 9. 数据漂移与数据源变更检测
+
+免费数据源（akshare 等）可能静默变更：字段含义、返回范围、日期格式、数值单位。这类变化不会让 Provider 抛错，但会让下游分析结果失真，**单测无法覆盖，需要专门的检测测试**。
+
+### 9.1 Fixture 层面的漂移防护（`tests/providers/`）
+
+| 测试用例 | 验证点 |
+| :--- | :--- |
+| `test_fixture_schema_stability` | 每个 fixture JSON 的关键字段集合与 `api.md` 第 1 节 Schema 字段对照，缺字段立即失败——防止"接口变了但 fixture 还在用旧结构" |
+| `test_fixture_value_sanity` | 对 fixture 内的数值做合理性检查（close > 0、high >= low、volume >= 0），捕获单位变更（如 万元→元） |
+
+### 9.2 运行时检测钩子（Provider 层，`_validate_market_data` 内部）
+
+| 检测项 | 触发条件 | 处理 |
+| :--- | :--- | :--- |
+| 字段结构漂移 | 返回的 dict 缺关键字段或出现未知字段 | 抛 `DataValidationError`（触发 fallback，不静默透传） |
+| 数值域漂移 | close <= 0、high < low、成交量 < 0 | 抛 `DataValidationError` |
+| 日期倒退 | 新数据点的 dt 早于已缓存的最新 dt（非复权回补场景） | 记录日志 + 标记该 Provider 为 `DEGRADED`（不抛错，兼容合法历史修正） |
+
+### 9.3 验收要求
+
+- 每个 Provider 实现必须包含 9.1 的 fixture 稳定性测试与 9.2 至少两类检测项的测试
+- 检测逻辑集中在 Provider 内部的数据校验函数中，不散落在各个方法里，保证"改一个校验点，所有 Provider 同步生效"
