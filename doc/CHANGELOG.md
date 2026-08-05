@@ -97,6 +97,20 @@ All notable changes to this project will be documented in this file. 该文档�
 
 > **阶段 1 总结**：全量 132 个测试通过，覆盖率 89%（核心层 ≥80% 达标）。实现过程中发现并适配 akshare 1.18.x 接口变更（north_money_flow_em → stock_hsgt_hist_em）。
 
+**Task 2.1: 时间对齐工具** — *Completed（2026-08-06）*
+- ✓ Created `src/sync/time_utils.py`：`to_utc` / `from_utc` / `is_utc`（pytz，naive 视为 source_tz 本地时间；from_utc 对 naive 输入视为 UTC）
+- ✓ Created `src/sync/trading_calendar.py`：`align_trading_days`（长表格式，目标市场交易日 = 该市场 symbol 的 dt 集合；reindex + ffill + 剔除仍缺失）
+- ✓ 24 个测试通过，含 DST 切换日期（2024-03-10 spring forward / 2024-11-03 fall back）与跨 DST 往返一致性；跨市场对齐（A股休市/美股有数据）、ffill 边界、ffilled_cols 限制
+
+**Task 2.2: Repository 层** — *Completed（2026-08-06）*
+- ✓ Created `src/sync/repository.py`：`fetch_ohlcv`（返回 `(df, DataStatus)`，market→data_category 映射，cache_first 缓存，exclude_suspended 剔除，DEGRADED 判定）/ `fetch_sentiment` / `to_local_time`
+- ✓ 优雅降级：全链 Provider 失败返回 `(空df, MISSING)` 而非抛 `AllProvidersFailedError`（technologyArchitecture 第 7.1 节）
+- ✓ `ProviderChain` 新增 `last_success_provider` 属性（主源名 != providers[0].name 判定 DEGRADED）
+- ✓ 16 个测试通过（标准列名含 open_/缓存命中 call_count/部分重叠未命中/MISSING/exclude_suspended/DEGRADED/to_local_time）
+- ✓ api.md 第 7 节补充：market→data_category 映射表、缓存命中路径语义、align_trading_days 输入约定
+
+> **阶段 2 总结**：全量 171 个测试通过，覆盖率 90%。
+
 ### 🔧 Design Review Fixes（设计审查优化 — 2026-08-04）
 
 对 `doc/` 全部文档做设计审查后的修订，涉及 22 项优化点：
@@ -197,9 +211,9 @@ All notable changes to this project will be documented in this file. 该文档�
 
 --- 
 
-### Phase 2: Sync Layer + Storage
-- [ ] Task 2.1: Time alignment utilities (UTC)  
-- [ ] Task 2.2: Repository layer implementation  
+### Phase 2: Sync Layer + Storage ✅（已完成，2026-08-06）
+- [x] Task 2.1: Time alignment utilities (UTC) + trading calendar alignment  
+- [x] Task 2.2: Repository layer implementation（含缓存与优雅降级）  
 
 ---
 

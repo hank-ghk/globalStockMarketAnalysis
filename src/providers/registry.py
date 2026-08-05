@@ -105,6 +105,9 @@ class ProviderChain:
         self.data_category = data_category
         self.providers = providers
         self.breaker = breaker
+        # 最近一次成功请求实际使用的 Provider 名（供 Repository 判定 DEGRADED，
+        # 主源名 == providers[0].name 为 OK，否则为 DEGRADED）
+        self.last_success_provider: str | None = None
 
     # ------------------------------------------------------------------
     def get_ohlcv(
@@ -124,6 +127,7 @@ class ProviderChain:
             try:
                 records = provider.get_ohlcv(symbol, start, end, freq)
                 self.breaker.record_success(provider.name)
+                self.last_success_provider = provider.name
                 return records
             except NotImplementedError as e:
                 failures.append(
@@ -156,6 +160,7 @@ class ProviderChain:
             try:
                 records = provider.get_sentiment(indicator_name, start, end)
                 self.breaker.record_success(provider.name)
+                self.last_success_provider = provider.name
                 return records
             except NotImplementedError as e:
                 failures.append(
@@ -183,6 +188,7 @@ class ProviderChain:
             try:
                 records = provider.get_realtime_snapshot(symbols)
                 self.breaker.record_success(provider.name)
+                self.last_success_provider = provider.name
                 return records
             except NotImplementedError as e:
                 failures.append(

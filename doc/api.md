@@ -301,23 +301,36 @@ def fetch_ohlcv(
     返回 (df, status)：
         df 列: [symbol, dt, open_, high, low, close, close_adj, volume, freq, source, flag]
         dt列为UTC，index为dt升序排列的RangeIndex（不设为DataFrame index）。
-    内部自动判断data_category（依据symbol_mapping中的market字段）并调用对应ProviderChain。
+    内部自动判断data_category（依据symbol_mapping中的market字段，映射表如下）并调用对应ProviderChain。
     exclude_suspended=True 时剔除 flag == "SUSPENDED" 的行（默认行为）；
     LIMIT_UP/LIMIT_DOWN 行保留（价格数据有效，极端涨跌本身是信号）。
     status 供 viz 层优雅降级展示：MISSING 时 df 为空 DataFrame（列名保持完整）。
+    缓存命中时（cache_first，见第 6 节）直接返回缓存 DataFrame，status 视为 OK。
     异常:
         ConfigError: symbol 映射缺失等配置问题（与数据源故障区分，直接上抛）
     """
     ...
 
 def fetch_sentiment(indicator_name: str, start: datetime, end: datetime) -> tuple[pd.DataFrame, DataStatus]:
-    """返回 (df, status)；df 列: [indicator_name, dt, value, source]"""
+    """返回 (df, status)；df 列: [indicator_name, dt, value, source]
+    目前支持的 indicator_name: northbound_funds（映射到 data_category=northbound_funds）。"""
     ...
 
 def to_local_time(df: pd.DataFrame, dt_col: str = "dt", tz: str = "Asia/Shanghai") -> pd.DataFrame:
     """仅供viz层调用，将UTC列转换为指定时区，返回新DataFrame（不修改原df）"""
     ...
 ```
+
+**market → data_category 映射**（`fetch_ohlcv` 内部使用，与 `config/data_sources.yaml` 的 key 一致）：
+
+| market（symbol_mapping.yaml） | data_category |
+| :--- | :--- |
+| `A 股` | `a_stock` |
+| `港股` | `hang_seng` |
+| `美股` | `overseas_index` |
+| `外汇` | `fx` |
+
+**DEGRADED 判定**：`ProviderChain` 每次成功调用后更新 `last_success_provider` 属性；Repository 依据「`last_success_provider != providers[0].name`（即主源）」判定为 `DEGRADED`，否则 `OK`。
 
 文件：`src/sync/trading_calendar.py`（跨市场交易日对齐）
 
@@ -329,12 +342,22 @@ def align_trading_days(
     ffilled_cols: list[str] | None = None,
 ) -> pd.DataFrame:
     """
-    以 target_market 的交易日为基准对齐多市场序列（同 df 内多标的或多列时由调用方先合并）。
-    对 ffilled_cols 中的列做前向填充（仅限指数类序列）；对齐后仍缺失的行剔除。
-    返回按 dt 升序的对齐后 DataFrame；行数不足时由分析层入口抛 InsufficientDataError。
+    以 target_market 的交易日为基准对齐多市场序列。
+
+    输入约定（长表格式，与 fetch_ohlcv 输出一致）：
+        - df 必须含 `symbol` 列与 `dt`（on_col）列
+        - 每个 symbol 的市场归属从 config/symbol_mapping.yaml 的 market 字段推导
+        - 目标市场交易日 = 属于 target_market 的所有 symbol 的 dt 去重集合
+
+    算法：
+        1. 按目标市场交易日对每个 symbol 的序列 reindex（缺失补 NaN）
+        2. 对 ffilled_cols（默认全部数值列）做前向填充（仅限指数类序列）
+        3. 填充后仍缺失的行剔除（未在 ffilled_cols 中的数值列缺失同样导致整行剔除）
+
+    返回按 dt 升序的对齐后长表（仅含目标交易日行）；行数不足时由分析层入口抛 InsufficientDataError。
     target_market 取值必须与 symbol_mapping.yaml 的 market 字段一致：A 股 / 港股 / 美股 / 外汇。
     异常:
-        ConfigError: target_market 不在 market 枚举中
+        ConfigError: df 缺 symbol 列 / target_market 不在 market 枚举中 / 输入无目标市场 symbol
     """
     ...
 ```
