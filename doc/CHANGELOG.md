@@ -131,6 +131,29 @@ All notable changes to this project will be documented in this file. 该文档�
 
 > **阶段 3 总结**：全量 195 个测试通过，覆盖率 91%。
 
+**Task 4.1: 加速度模型** — *Completed（2026-08-06）*
+- ✓ Created `src/analysis/acceleration_model.py`：`DirectionSignal` 枚举（BULLISH/BEARISH/NEUTRAL）/ `calc_momentum`（pct_change）/ `calc_acceleration`（动量差分）/ `get_direction_signal`（最近 min_rows 个非空值均值 vs threshold）
+- ✓ 数据质量校验：momentum 行数 < window+2、acceleration < window+5（developPlan 验收）、direction 非空值 < min_rows 均抛 InsufficientDataError
+- ✓ 36 个分析层测试通过（加速上涨/匀速上涨/涨幅递减/震荡 NEUTRAL/NaN 剔除/最近值优先）
+- ✓ api.md 第 8 节修正：`get_direction_signal` 增加 `min_rows: int = 5` 参数（原签名无 window 却引用 window+5 校验，属文档缺陷）
+
+**Task 4.2: 分钟级轮询机制** — *Completed（2026-08-06）*
+- ✓ Created `src/sync/scheduler.py`：`start_polling`（幂等）/ `stop_polling` / `get_latest_snapshot` / `get_last_poll_at`，后台守护线程
+- ✓ 按 data_category 分组轮询 → `chain.get_realtime_snapshot` → 写入 DuckDB（UPSERT）+ 更新内存快照；单分组失败不中断本轮；线程异常记录日志不静默退出
+- ✓ 8 个测试通过（间隔可配置生效/单组失败隔离/线程退出无泄漏/幂等启动/写入 store）
+
+**Task 4.3: Streamlit Dashboard 基础版** — *Completed（2026-08-06）*
+- ✓ Created `src/viz/dashboard.py`（唯一入口，侧边栏轮询控制 + 主区域传导链）/ `src/viz/relay_chain.py`（美股→恒指→北向→A股 四段 + 背离预警）
+- ✓ 分层合规：dashboard 无业务逻辑、无 akshare/yfinance import；数据仅经 repository 获取
+- ✓ **验收自动化**：streamlit AppTest 无头运行 4 个测试通过（启动无异常/标题/四段节点/健康面板 UNHEALTHY 显示），替代人工 streamlit run 目测
+- ✓ 修复：入口脚本改用绝对导入（AppTest 以 exec 执行不支持相对导入）；北向资金 sentiment df 用 value 列（price_col 参数化）
+
+**Task 4.4: 数据源健康面板** — *Completed（2026-08-06）*
+- ✓ Created `src/viz/health_panel.py`：读取 failover 全局熔断注册表渲染 🟢/🔴 状态 + 单点风险提示
+- ✓ AppTest 验证：人为对全局熔断器连续 3 次失败后，面板显示 UNHEALTHY（验收标准达成）
+
+> **阶段 4 总结**：全量 225 个测试通过，覆盖率 91%。design.md 第 8 节第 4 条成功标准（Dashboard 展示传导链 + 健康状态）达成。
+
 ### 🔧 Design Review Fixes（设计审查优化 — 2026-08-04）
 
 对 `doc/` 全部文档做设计审查后的修订，涉及 22 项优化点：
@@ -244,11 +267,11 @@ All notable changes to this project will be documented in this file. 该文档�
 
 --- 
 
-### Phase 4: Pseudo Real-time & Sentiment Analysis
-- [ ] Task 4.1: Acceleration model implementation  
-- [ ] Task 4.2: Minute-level polling mechanism  
-- [ ] Task 4.3: Streamlit Dashboard basic version  
-- [ ] Task 4.4: Data source health panel  
+### Phase 4: Pseudo Real-time & Sentiment Analysis ✅（已完成，2026-08-06）
+- [x] Task 4.1: Acceleration model implementation  
+- [x] Task 4.2: Minute-level polling mechanism  
+- [x] Task 4.3: Streamlit Dashboard basic version（AppTest 验收通过）  
+- [x] Task 4.4: Data source health panel  
 
 ---
 

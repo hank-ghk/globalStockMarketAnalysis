@@ -423,16 +423,22 @@ class DirectionSignal(str, Enum):
     NEUTRAL = "NEUTRAL"
 
 def calc_momentum(price_series: pd.Series, window: int = 5) -> pd.Series:
-    """(P_t - P_t-window) / P_t-window"""
+    """(P_t - P_t-window) / P_t-window；输入行数 < window + 2 时抛 InsufficientDataError"""
     ...
 
 def calc_acceleration(price_series: pd.Series, window: int = 5) -> pd.Series:
-    """momentum_t - momentum_t-1"""
+    """momentum_t - momentum_t-1；输入行数 < window + 5 时抛 InsufficientDataError"""
     ...
 
-def get_direction_signal(acceleration_series: pd.Series, threshold: float) -> DirectionSignal:
+def get_direction_signal(
+    acceleration_series: pd.Series,
+    threshold: float,
+    min_rows: int = 5,
+) -> DirectionSignal:
     """返回 DirectionSignal 枚举（BULLISH / BEARISH / NEUTRAL），禁止返回裸字符串。
-    行数 < window + 5 时抛 InsufficientDataError。"""
+    判定规则（取最近 min_rows 个非空值）：均值 > +threshold -> BULLISH；
+    均值 < -threshold -> BEARISH；否则 NEUTRAL。
+    非空值数量 < min_rows 时抛 InsufficientDataError。"""
     ...
 ```
 
