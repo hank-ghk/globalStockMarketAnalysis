@@ -179,11 +179,19 @@ class TestRegistry:
         with pytest.raises(ConfigError):
             get_provider_chain("nonexistent_category")
 
-    def test_known_category_returns_chain(self):
-        """集成：从真实 data_sources.yaml 装配 a_stock 链。"""
+    def test_known_category_returns_chain(self, monkeypatch):
+        """集成：从真实 data_sources.yaml 装配 a_stock 链（Task 5.3 后含 tushare 备源）。"""
+        monkeypatch.setenv("TUSHARE_TOKEN", "test_token")
         reset_registry()
         chain = get_provider_chain("a_stock")
         assert chain.data_category == "a_stock"
+        assert [p.name for p in chain.providers] == ["akshare", "tushare"]
+
+    def test_a_stock_chain_without_token_degrades(self, monkeypatch):
+        """未配置 TUSHARE_TOKEN 时 tushare 备源降级跳过，主源 akshare 不受影响。"""
+        monkeypatch.delenv("TUSHARE_TOKEN", raising=False)
+        reset_registry()
+        chain = get_provider_chain("a_stock")
         assert [p.name for p in chain.providers] == ["akshare"]
 
     def test_hang_seng_chain_has_fallback(self):

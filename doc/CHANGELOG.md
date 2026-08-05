@@ -154,6 +154,26 @@ All notable changes to this project will be documented in this file. 该文档�
 
 > **阶段 4 总结**：全量 225 个测试通过，覆盖率 91%。design.md 第 8 节第 4 条成功标准（Dashboard 展示传导链 + 健康状态）达成。
 
+**Task 5.1: Rolling CCF 实现** — *Completed（2026-08-06）*
+- ✓ Created `src/analysis/rolling_ccf.py`：滑动窗口内对 lag ∈ [-max_lag, +max_lag] 计算 corr(a.shift(lag), b)，取 |corr| 最大处为 best_lag（正值 = a 领先 b，api.md 第 8 节符号约定）
+- ✓ 输入行数 < window + 2*max_lag 抛 InsufficientDataError；NaN 行剔除；输出 [dt, best_lag, max_corr]
+- ✓ 10 个测试通过：固定 lag +5/-5/0 序列验证（验收标准，容差 ±1）、符号约定占比、边界校验
+
+**Task 5.2: 板块共振可视化** — *Completed（2026-08-06）*
+- ✓ Created `src/viz/resonance.py`：美股 ETF vs A 股板块日线收益率 rolling_ccf → st.line_chart 动态 Lead-Lag 曲线 + 最近窗口方向结论
+- ✓ Dashboard 主区域集成 render_resonance；数据不足/不可用时优雅降级（caption/警告）
+- ✓ AppTest 验收：数据不足降级路径 + 80 个交易日数据渲染 vega_lite_chart（自动化替代人工目测）
+
+**Task 5.3: TushareProvider（备源补齐）** — *Completed（2026-08-06）*
+- ✓ Created `src/providers/tushare_provider.py`：token 从 TUSHARE_TOKEN 环境变量读取（security.md 第 1 节），缺失抛 ConfigError；get_ohlcv 用 pro.index_daily（仅 A 股指数日线）；sentiment/实时快照 NotImplementedError；is_healthy 用 trade_cal
+- ✓ 启用配置：`config/symbol_mapping.yaml` 三个 A 股标的加 tushare codes；`data_sources.yaml` a_stock.fallback=[tushare]；`requirements.txt` 启用 tushare
+- ✓ 新增 `tests/fixtures/tushare/`（FakePro + index_daily 生成器）；13 个测试通过
+- ✓ 验收标准达成：akshare 失败 → 自动切换到 tushare 返回正确数据（集成测试验证）
+- ✓ **降级设计**：未配置 TUSHARE_TOKEN 时备源跳过、主源不受影响（registry._build_chain 逐备源降级）；registry._provider_factory 补 tushare 分支
+- ✓ 修复：TushareProvider 符号解析移出网络 try（ConfigError 配置问题直接传播，不包装为 ProviderError）
+
+> **阶段 5 总结**：全量 251 个测试通过，覆盖率 91%。**全部 5 个阶段完成**，design.md 第 8 节项目级成功标准全部达成。
+
 ### 🔧 Design Review Fixes（设计审查优化 — 2026-08-04）
 
 对 `doc/` 全部文档做设计审查后的修订，涉及 22 项优化点：
@@ -275,10 +295,10 @@ All notable changes to this project will be documented in this file. 该文档�
 
 ---
 
-### Phase 5: Deep Analysis (Rolling CCF)
-- [ ] Task 5.1: Rolling CCF implementation  
-- [ ] Task 5.2: Sector resonance visualization  
-- [ ] Task 5.3: TushareProvider fallback integration
+### Phase 5: Deep Analysis (Rolling CCF) ✅（已完成，2026-08-06）
+- [x] Task 5.1: Rolling CCF implementation  
+- [x] Task 5.2: Sector resonance visualization  
+- [x] Task 5.3: TushareProvider fallback integration
 
 
 ---

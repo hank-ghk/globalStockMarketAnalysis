@@ -7,6 +7,7 @@
 """
 from datetime import datetime, timedelta, timezone
 
+import numpy as np
 import pandas as pd
 import pytest
 
@@ -58,6 +59,56 @@ def mock_data_sources(monkeypatch):
 
 
 class TestDashboard:
+    def test_resonance_degraded_with_insufficient_data(self):
+        """数据不足时板块共振优雅降级（显示提示，不报错）。"""
+        from streamlit.testing.v1 import AppTest
+
+        at = AppTest.from_file(str(Path(__file__).parent.parent.parent / "src/viz/dashboard.py"), default_timeout=30)
+        at.run()
+        assert not at.exception
+        headers = " ".join(h.value for h in at.header)
+        assert "板块共振" in headers
+        captions = " ".join(c.value for c in at.caption)
+        assert "数据不足" in captions or "不可用" in captions
+
+    def test_resonance_renders_line_chart(self, monkeypatch):
+        """足够历史数据时渲染 Lead-Lag 曲线。"""
+        import src.viz.resonance as resonance
+
+        # 60 个交易日的随机游走
+        rng = np.random.default_rng(5)
+        n = 80
+        closes_a = 100 + np.cumsum(rng.normal(0.01, 0.5, n))
+        closes_b = 200 + np.cumsum(rng.normal(0.01, 0.5, n))
+        rows_a = [{
+            "symbol": "US.SPY", "dt": utc(2024, 1, 2) + timedelta(days=i),
+            "open_": 0.0, "high": 0.0, "low": 0.0, "close": closes_a[i],
+            "close_adj": closes_a[i], "volume": 1e6, "freq": "1d",
+            "source": "fake", "flag": None,
+        } for i in range(n)]
+        rows_b = [{
+            "symbol": "CN.SH000001", "dt": utc(2024, 1, 2) + timedelta(days=i),
+            "open_": 0.0, "high": 0.0, "low": 0.0, "close": closes_b[i],
+            "close_adj": closes_b[i], "volume": 1e6, "freq": "1d",
+            "source": "fake", "flag": None,
+        } for i in range(n)]
+
+        def fake_fetch(symbol, start, end, freq, exclude_suspended=True):
+            rows = rows_a if symbol == "US.SPY" else rows_b
+            return pd.DataFrame(rows), "OK"
+
+        monkeypatch.setattr("src.viz.resonance.fetch_ohlcv", fake_fetch)
+
+        from streamlit.testing.v1 import AppTest
+        at = AppTest.from_file(str(Path(__file__).parent.parent.parent / "src/viz/dashboard.py"), default_timeout=30)
+        at.run()
+        assert not at.exception
+        # line_chart 渲染为 vega_lite_chart（AppTest 元素类型）
+        charts = list(at.get("vega_lite_chart")) + list(at.get("unknown"))
+        assert len(charts) > 0, "Lead-Lag 曲线未渲染"
+        captions = " ".join(c.value for c in at.caption)
+        assert "best_lag" in captions  # 最近窗口结论已输出
+
     def test_dashboard_starts_without_exception(self):
         """验收：dashboard 可启动无报错。"""
         from streamlit.testing.v1 import AppTest

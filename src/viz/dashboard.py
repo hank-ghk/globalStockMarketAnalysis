@@ -16,6 +16,7 @@ import streamlit as st
 from src.sync.scheduler import get_last_poll_at, start_polling, stop_polling  # noqa: E402
 from src.viz.health_panel import render_health_panel  # noqa: E402
 from src.viz.relay_chain import render_relay_chain  # noqa: E402
+from src.viz.resonance import render_resonance  # noqa: E402
 
 st.set_page_config(
     page_title="Global Market Relay Pulse",
@@ -52,4 +53,7 @@ with st.sidebar:
 render_relay_chain()
 
 st.divider()
-st.caption("数据来源：AkShare / Yahoo Finance（免费源，可能延迟）。分析结论仅供研究参考，不构成投资建议。")
+render_resonance()
+
+st.divider()
+st.caption("数据来源：AkShare / Yahoo Finance / Tushare（免费源，可能延迟）。分析结论仅供研究参考，不构成投资建议。")

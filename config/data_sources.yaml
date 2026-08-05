@@ -10,7 +10,7 @@ providers:
   # A 股指数 / 个股（日线为主）
   a_stock:
     primary: akshare
-    fallback: []              # Task 1.7 完成后添加 tushare
+    fallback: [tushare]       # Task 5.3 启用备源
 
   # 海外指数：标普、纳指、日经等
   overseas_index:

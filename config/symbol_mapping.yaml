@@ -12,18 +12,21 @@ symbols:
     market: "A 股"
     codes:
       akshare: "sh000001"
+      tushare: "000001.SH"
 
   - unified_symbol: "CN.SZ399006"
     name: "创业板指"
     market: "A 股"
     codes:
       akshare: "sz399006"
+      tushare: "399006.SZ"
 
   - unified_symbol: "CN.SH000300"
     name: "沪深 300"
     market: "A 股"
     codes:
       akshare: "sh000300"
+      tushare: "000300.SH"
 
   # ---------------------------------------------------------------------------
   # 港股指数（恒指）- 有 yfinance 备源

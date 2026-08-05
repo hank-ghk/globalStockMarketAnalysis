@@ -49,10 +49,13 @@ def _provider_factory(provider_name: str) -> DataProvider:
     elif provider_name == "yfinance":
         from .yfinance_provider import YFinanceProvider
         instance = YFinanceProvider()
+    elif provider_name == "tushare":
+        from .tushare_provider import TushareProvider
+        instance = TushareProvider()  # 无 TUSHARE_TOKEN 时抛 ConfigError（配置问题，热重载保留旧链）
     else:
         raise ConfigError(
             message=f"未知的 Provider 名称: '{provider_name}'",
-            hint="data_sources.yaml 只能引用已实现的 Provider（akshare/yfinance；tushare 第三阶段）",
+            hint="data_sources.yaml 只能引用已实现的 Provider（akshare/yfinance/tushare）",
             context={"provider_name": provider_name},
         )
     _provider_instances[provider_name] = instance
@@ -224,7 +227,13 @@ def _build_chain(data_category: str, config: dict, breaker: CircuitBreaker) -> P
             context={"data_category": data_category},
         )
     primary = _provider_factory(entry["primary"])
-    fallbacks = [_provider_factory(name) for name in entry.get("fallback", [])]
+    fallbacks = []
+    for name in entry.get("fallback", []):
+        try:
+            fallbacks.append(_provider_factory(name))
+        except ConfigError as e:
+            # 备源无法初始化（如 tushare 缺 TUSHARE_TOKEN）→ 降级跳过，不影响主源
+            logger.warning("备源 %s 初始化失败，降级跳过: %s", name, e)
     return ProviderChain(data_category, [primary, *fallbacks], breaker)
 
 
