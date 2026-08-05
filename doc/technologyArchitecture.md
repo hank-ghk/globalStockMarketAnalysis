@@ -182,6 +182,13 @@ CREATE TABLE provider_health_log (
     status VARCHAR NOT NULL,       -- HEALTHY / UNHEALTHY
     error_message VARCHAR
 );
+
+-- 缓存元数据表（cache_first 中间件判定缓存命中/过期用）
+-- key 格式: f"{symbol}_{freq.value}_{start.date()}_{end.date()}"
+CREATE TABLE cache_meta (
+    key VARCHAR PRIMARY KEY,
+    cached_at TIMESTAMP NOT NULL   -- 该缓存条目的写入时刻（UTC naive）
+);
 ```
 
 ### 4.2 分区与性能约束

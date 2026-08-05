@@ -123,19 +123,28 @@ def make_realtime_snapshot_df() -> pd.DataFrame:
 
 def make_northbound_flow_df() -> pd.DataFrame:
     """
-    模拟 north_money_flow_em() 返回的北向资金流向 DataFrame。
+    模拟 stock_hsgt_hist_em(symbol='北向资金') 返回的北向资金历史流向 DataFrame
+    （akshare >= 1.16 的现行接口，旧 north_money_flow_em 已移除）。
 
-    列名：日期, 时段, 南下成交额, 北上成交额, 港股累计净买入, 沪深累计净买入...
+    列名：日期, 当日成交净买额, 买入成交额, 卖出成交额, 历史累计净买额,
+          当日资金流入, 当日余额, 持股市值, 领涨股, 领涨股-涨跌幅, 沪深300, 沪深300-涨跌幅, 领涨股-代码
     """
-    dates = pd.date_range("2024-01-01", periods=5, freq="B")
+    dates = pd.date_range("2024-01-02", periods=5, freq="B")
     return pd.DataFrame(
         {
             "日期": [d.strftime("%Y-%m-%d") for d in dates],
-            "时段": ["全天"] * 5,
-            "南下成交额": [1.2e10 + i * 1e9 for i in range(5)],
-            "北上成交额": [1.5e10 + i * 8e8 for i in range(5)],
-            "港股累计净买入": [-5e8, 3e8, -1e8, 2e8, -3e8],
-            "沪深累计净买入": [8e8, -2e8, 5e8, -6e8, 1e9],
+            "当日成交净买额": [8e8, -2e8, 5e8, -6e8, 1e9],
+            "买入成交额": [6e9 + i * 5e8 for i in range(5)],
+            "卖出成交额": [5.2e9 + i * 7e8 for i in range(5)],
+            "历史累计净买额": [1.7e10 + i * 2e8 for i in range(5)],
+            "当日资金流入": [9e8 - i * 1e8 for i in range(5)],
+            "当日余额": [0.0] * 5,
+            "持股市值": [2.5e12 + i * 1e10 for i in range(5)],
+            "领涨股": ["恒银科技", "利柏特", "大众交通", "赛力斯", "贵州茅台"],
+            "领涨股-涨跌幅": [10.04, 10.00, 10.09, 9.98, 3.20],
+            "沪深300": [3800.0 + i * 10.0 for i in range(5)],
+            "沪深300-涨跌幅": [0.5 + i * 0.2 for i in range(5)],
+            "领涨股-代码": ["603106.SH", "605167.SH", "600611.SH", "601127.SH", "600519.SH"],
         }
     )
 

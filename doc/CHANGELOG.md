@@ -70,6 +70,33 @@ All notable changes to this project will be documented in this file. 该文档�
 - ✓ ABC enforcement verified: Direct instantiation raises `TypeError`  
 - ✓ Full test coverage in [`tests/providers/test_base.py`](file:///Volumes/T7Shield/git/globalStockMarketAnalysis/tests/providers/test_base.py): 4 tests passed
 
+**Task 1.3: AkShareProvider 实现** — *Completed（2026-08-05）*
+- ✓ Created `src/providers/akshare_provider.py`：get_ohlcv（A股指数/港股/美股/外汇按 market 分派接口）/ get_sentiment（northbound_funds，`stock_hsgt_hist_em` 现行接口）/ get_realtime_snapshot（A股指数 spot）/ is_healthy
+- ✓ 日线 dt 统一为当日 00:00 UTC（确定性约定，模块 docstring 注明）；akshare 字符串型数字统一 float 转换
+- ✓ 北向资金披露缺失（NaN）行跳过而非伪造数值；akshare 旧接口 `north_money_flow_em` 已随版本移除，改用现行接口并同步更新 fixture
+- ✓ 19 个 mock 测试通过（正常/空/异常/Schema缺失/符号解析/时间过滤/时区/未支持粒度）
+
+**Task 1.4: YFinanceProvider 实现** — *Completed（2026-08-05）*
+- ✓ Created `src/providers/yfinance_provider.py`：get_ohlcv（yf.download，MultiIndex 平铺 + tz 转 UTC + Adj Close→close_adj）/ get_sentiment（NotImplementedError）/ get_realtime_snapshot（fast_info）/ is_healthy（SPY 探活）
+- ✓ 新增 `tests/fixtures/yfinance/yfinance_fixtures.py` 生成器（MultiIndex 结构、FakeTicker/FakeFastInfo）；13 个 mock 测试通过
+
+**Task 1.5: 限流与缓存中间件 + DuckDB 存储** — *Completed（2026-08-05）*
+- ✓ Created `src/providers/middleware.py`：`GlobalRateLimiter`（以 SDK 名为粒度的全局令牌桶单例，多 data_category 共享限流）/ `rate_limited` / `cache_first`（key=`{symbol}_{freq}_{start.date}_{end.date}`，TTL 按 freq）
+- ✓ Created `src/storage/duckdb_store.py`：4 表建表（ohlcv / sentiment_indicators / provider_health_log / cache_meta）、INSERT OR REPLACE（UPSERT）写入、范围查询（dt 转 UTC aware）
+- ✓ technologyArchitecture.md 第 4.1 节同步新增 `cache_meta` 表（缓存命中判定）
+- ✓ 28 个测试通过（UPSERT 覆盖/范围查询/缓存命中/缓存过期/限流超时/全局共享令牌桶）
+
+**Task 1.6: CircuitBreaker 与健康检查** — *Completed（2026-08-05）*
+- ✓ Created `src/providers/failover.py`：`CircuitBreaker`（连续 3 次失败熔断 / 60 秒冷却期 / record_success 恢复 / should_skip / is_cooldown_expired / get_all_provider_status 全局注册表）
+- ✓ 13 个测试通过（熔断阈值/冷却期跳过/恢复/冷却后再次失败重新熔断）
+
+**Task 1.7: Registry / ProviderChain** — *Completed（2026-08-05）*
+- ✓ Created `src/providers/registry.py`：`ProviderChain`（primary+fallback 依次尝试，NotImplementedError 不熔断，全失败抛 AllProvidersFailedError 含每个失败原因）/ `get_provider_chain` 唯一入口 / 配置热重载（mtime 惰性检测，重建失败保留旧链）
+- ✓ 11 个故障转移集成测试（test-plan §4.1 四场景全过）+ 9 个数据源切换集成测试（test-plan §4.3，改配置不改代码验证通过）
+- ✓ **阶段 1 完成标志达成**：design.md 第 8 节"数据源可插拔架构验证通过"可打勾
+
+> **阶段 1 总结**：全量 132 个测试通过，覆盖率 89%（核心层 ≥80% 达标）。实现过程中发现并适配 akshare 1.18.x 接口变更（north_money_flow_em → stock_hsgt_hist_em）。
+
 ### 🔧 Design Review Fixes（设计审查优化 — 2026-08-04）
 
 对 `doc/` 全部文档做设计审查后的修订，涉及 22 项优化点：
@@ -159,14 +186,14 @@ All notable changes to this project will be documented in this file. 该文档�
 
 --- 
 
-### Phase 1: Data Source Abstraction Layer（核心可插拔架构验证）
+### Phase 1: Data Source Abstraction Layer ✅（核心可插拔架构验证通过，2026-08-05）
 - [x] Task 1.1: `DataProvider` ABC base class  
 - [x] Task 1.2: Symbol mapping mechanism (`resolve_symbol()`)  
-- [ ] Task 1.3: AkShareProvider implementation with mock tests  
-- [ ] Task 1.4: YFinanceProvider implementation  
-- [ ] Task 1.5: Rate limiter & cache middleware  
-- [ ] Task 1.6: CircuitBreaker & health check  
-- [ ] Task 1.7: Registry/ProviderChain w/failover integration tests  
+- [x] Task 1.3: AkShareProvider implementation with mock tests  
+- [x] Task 1.4: YFinanceProvider implementation  
+- [x] Task 1.5: Rate limiter & cache middleware  
+- [x] Task 1.6: CircuitBreaker & health check  
+- [x] Task 1.7: Registry/ProviderChain w/failover integration tests  
 
 --- 
 
