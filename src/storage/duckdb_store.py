@@ -34,6 +34,13 @@ def _utc_aware(dt: datetime) -> datetime:
     return dt.replace(tzinfo=timezone.utc)
 
 
+def _opt_float(value) -> Optional[float]:
+    """DataFrame 单元格 -> float 或 None（NaN/NaT 处理）。"""
+    if value is None or pd.isna(value):
+        return None
+    return float(value)
+
+
 class DuckDBStore:
     """DuckDB 存储封装：建表、UPSERT 写入、范围查询、缓存元数据。"""
 
@@ -146,6 +153,49 @@ class DuckDBStore:
                 message="DuckDB 写入 ohlcv 失败",
                 context={"db_path": self.db_path, "row_count": len(rows), "error": str(e)},
             )
+
+    def upsert_ohlcv_df(self, df: pd.DataFrame) -> int:
+        """从标准列名 DataFrame（api.md 第 7 节 fetch_ohlcv 输出）批量写入（UPSERT）。
+
+        dt 列要求为 UTC aware；内部统一转 UTC naive 存储。
+        返回写入行数。
+        """
+        if df is None or df.empty:
+            return 0
+        expected = {"symbol", "dt", "freq", "source"}
+        missing = expected - set(df.columns)
+        if missing:
+            raise CacheError(
+                message="upsert_ohlcv_df 缺少必要列",
+                context={"missing_columns": sorted(missing)},
+            )
+        records = []
+        for _, row in df.iterrows():
+            dt = row["dt"]
+            if isinstance(dt, pd.Timestamp):
+                dt = dt.to_pydatetime()
+            freq_value = row["freq"]
+            # 兼容 Freq 枚举对象与 "1d" 字符串（str(Freq.DAILY) == "Freq.DAILY" 陷阱）
+            if hasattr(freq_value, "value"):
+                freq = freq_value
+            else:
+                freq = Freq(str(freq_value))
+            records.append(
+                OHLCVRecord(
+                    symbol=str(row["symbol"]),
+                    dt=dt,
+                    open_=_opt_float(row.get("open_")),
+                    high=_opt_float(row.get("high")),
+                    low=_opt_float(row.get("low")),
+                    close=_opt_float(row.get("close")),
+                    close_adj=_opt_float(row.get("close_adj")),
+                    volume=_opt_float(row.get("volume")),
+                    freq=freq,
+                    source=str(row["source"]),
+                    flag=(str(row["flag"]) if pd.notna(row.get("flag")) else None),
+                )
+            )
+        return self.upsert_ohlcv(records)
 
     def query_ohlcv(
         self,

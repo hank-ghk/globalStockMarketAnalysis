@@ -111,6 +111,26 @@ All notable changes to this project will be documented in this file. 该文档�
 
 > **阶段 2 总结**：全量 171 个测试通过，覆盖率 90%。
 
+**Task 3.2: VIF 检验实现** — *Completed（2026-08-06）*
+- ✓ `src/analysis/pcr_model.py` 新增 `calc_vif`：每个 feature 对其余 features OLS（带截距）的 R² → VIF=1/(1-R²)；返回 [feature, vif] 降序
+- ✓ 边界：行数 < min_rows（默认 30）抛 InsufficientDataError；单特征 VIF 定义为 1；R²=1 时 VIF=inf；NaN 行剔除
+- ✓ 测试：独立变量 VIF≈1 / x2=0.99*x1+noise 时 VIF>10 / 降序排序
+
+**Task 3.3: PCR 回归实现** — *Completed（2026-08-06）*
+- ✓ `fit_pcr_model` 完整实现：NaN 剔除 → min_rows 校验（默认 60）→ VIF 循环剔除（每次剔除最大 VIF 直到 ≤ 阈值）→ 零方差列防御剔除 → 标准化 + PCA（numpy SVD，保留解释方差 ≥95%，不引入 sklearn 依赖）→ OLS 回归 → 还原标准化空间系数
+- ✓ 输出 `PCRResult`（risk_factor_scores=第一主成分得分 / coefficients / r_squared / dropped_features / trained_at UTC / n_components）
+- ✓ 边界测试：全部零方差特征 → InsufficientDataError；行数 < 60 → InsufficientDataError；NaN 剔除后不足 → InsufficientDataError；共线性剔除后剩 1 变量可回归
+- ✓ **真实历史数据跑通**（验收标准）：回填的 242 个 A 股交易日上 R²=0.8887（非 NaN），VIF 检测到沪深300 与上证强共线性（18.3 > 10）
+
+**Task 3.1: 历史数据回填脚本** — *Completed（2026-08-06）*
+- ✓ Created `scripts/backfill.py`：通过 `repository.fetch_ohlcv`（统一入口+缓存+故障转移）拉取 symbol_mapping 全部标的近 N 天日线 → `duckdb_store.upsert_ohlcv_df`（UPSERT，幂等）
+- ✓ `DuckDBStore` 新增 `upsert_ohlcv_df(df)`（标准列名 DataFrame 直接写入）
+- ✓ **真实运行验证**（验收标准）：回填 3 个 A 股标的 × 243 行 = 729 行，`SELECT COUNT(*) FROM ohlcv` = 729 非零
+- ✓ 修复真实运行暴露的 Bug：`str(Freq.DAILY) == "Freq.DAILY"` 枚举 repr 陷阱（`_records_to_df` 序列化 freq 为 .value + `upsert_ohlcv_df` 兼容 Freq 对象）
+- ⚠️ 环境说明：yfinance 标的（HK.HSI/SPY/QQQ/USDCNH）当前被 Yahoo 限流（YFRateLimitError）返回 0 行——外部网络限制非代码缺陷；限流恢复后重跑脚本即可，脚本对失败标的正确报告并退出码 1
+
+> **阶段 3 总结**：全量 195 个测试通过，覆盖率 91%。
+
 ### 🔧 Design Review Fixes（设计审查优化 — 2026-08-04）
 
 对 `doc/` 全部文档做设计审查后的修订，涉及 22 项优化点：
@@ -217,10 +237,10 @@ All notable changes to this project will be documented in this file. 该文档�
 
 ---
 
-### Phase 3: MVP — PCR/VIF Regression
-- [ ] Task 3.1: Historical data backfill script  
-- [ ] Task 3.2: VIF test (`calc_vif()`)  
-- [ ] Task 3.3: PCR regression model (`fit_pcr_model()`)
+### Phase 3: MVP — PCR/VIF Regression ✅（已完成，2026-08-06）
+- [x] Task 3.1: Historical data backfill script（真实运行 729 行写入验证通过）  
+- [x] Task 3.2: VIF test (`calc_vif()`)  
+- [x] Task 3.3: PCR regression model (`fit_pcr_model()`，真实数据跑通 R²=0.89）
 
 --- 
 

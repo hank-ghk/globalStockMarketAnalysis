@@ -73,10 +73,16 @@ def _get_data_category(symbol: str) -> str:
 
 
 def _records_to_df(records: list, columns: list[str]) -> pd.DataFrame:
-    """OHLCVRecord/SentimentRecord 列表 -> 标准列名 DataFrame（空列表保持列名完整）。"""
+    """OHLCVRecord/SentimentRecord 列表 -> 标准列名 DataFrame（空列表保持列名完整）。
+
+    注意：freq 为 Freq 枚举，序列化时转 .value 字符串（"1d"），
+    避免 str(Freq.DAILY) == "Freq.DAILY" 的枚举 repr 问题。
+    """
     if not records:
         return pd.DataFrame(columns=columns)
     df = pd.DataFrame([r.model_dump() for r in records])
+    if "freq" in df.columns:
+        df["freq"] = df["freq"].apply(lambda f: f.value if hasattr(f, "value") else f)
     return df[columns]
 
 
