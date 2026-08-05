@@ -30,7 +30,7 @@
 - **产出**：`src/providers/base.py` 中的 `Freq` / `OHLCVRecord` / `SentimentRecord`（按 api.md 第1节定义）
 - **验收标准**：
   - [ ] `OHLCVRecord(dt=naive_datetime, ...)` 必须抛出校验错误（无tzinfo）
-  - [ ] `OHLCVRecord(dt=utc_datetime, freq="1d", ...)` 正常创建
+  - [ ] `OHLCVRecord(dt=utc_datetime, freq=Freq.DAILY, ...)` 正常创建（freq 必须传 `Freq` 枚举，禁止裸字符串，见 AGENTS.md 第9节）
   - [ ] 单测覆盖上述两种情况
 - **依赖**：0.1
 

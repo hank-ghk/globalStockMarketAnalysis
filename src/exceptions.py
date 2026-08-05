@@ -84,7 +84,3 @@ class InsufficientDataError(MarketPulseError):
         if actual_rows is not None:
             ctx["actual_rows"] = actual_rows
         super().__init__(message, ctx)
-
-
-# Alias for backward compatibility (if needed in future migration)
-ModelError = DataValidationError  # Model-related validation errors use DataValidationError

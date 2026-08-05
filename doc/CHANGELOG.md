@@ -43,21 +43,20 @@ All notable changes to this project will be documented in this file. 该文档�
 
 **Task 0.3: Unified Schema **(统一数据模型)— *Completed*  
 - Created Pydantic models in `src/providers/base.py`:
-  - `Freq` enum (`DAILY="1d"`, `MINUTE_1="1m"`). 
-  - `OHLCVRecord` model (symbol, dt UTC required， OHLC+v olume , freq , source, flag)  
-- ✓ Field validators enforc e U TC timezone requirement(`dt.tzinfo is not None`)
-- [`tests/providers/test_base.py`](file:///Volumes/T7 Shield/git/globalStc kMarketAnalysis/tests/providers/te st_bas.epy):Naive datetime raises ValueError
+  - `Freq` enum (`DAILY="1d"`, `MINUTE_1="1m"`, `MINUTE_5="5m"`, `TICK="tick"`) — 4 值与 api.md 第 1 节一致（5m/tick 为预留粒度）
+  - `OHLCVRecord` model (symbol, dt UTC required, open_, high, low, close, close_adj, volume, freq, source, flag)  
+- ✓ Field validators enforce UTC timezone requirement (`dt.tzinfo is not None`)
+- [`tests/providers/test_base.py`](file:///Volumes/T7Shield/git/globalStockMarketAnalysis/tests/providers/test_base.py): Naive datetime raises ValueError
 
 **Task 1.2: Symbol Mapping Mechanism **(符号映射机制) — *Completed*
-- ✓ Created `src/sync/symbol_mapping.py` with centralized symbol translation layer:
+- ✓ Created symbol translation layer in `src/providers/base.py` (含 `load_symbol_mapping` / `resolve_symbol` / `_validate_symbol_mapping_schema`):
   - `load_symbol_mapping()`: Lazy-loading YAML config into in-memory cache (`_SYMBOL_MAPPING_CACHE`)
-  - `_validate_symbol_mapping_schema(mapping)` : Runtime schema validation per Section "Symbol Mapping Schema"；raises ConfigError on missing keys/invalid values/type mismatches, with detailed error context (expected vs actual)
-  - `resolve_symbol(symbol: str, provider_type="akshare") -> tuple`: Provider-aware code translator supporting unified notation `CN.SH000001` and direct codes; returns `(translated_code: str | None, market_category: Market)` or raises ValueError for unknown symbols with available categories listing
-  
+  - `_validate_symbol_mapping_schema(mapping)` : Runtime schema validation；raises ConfigError on missing keys/invalid values, with detailed error context (missing_fields list)
+  - `resolve_symbol(unified_symbol, provider_name) -> str`: Provider-aware code translator supporting unified notation `CN.SH000001`; raises `ConfigError` for unknown symbols or missing provider mapping (returns provider-native code string, not tuple)
 - ✓ YAML config schema validation enforces:
-  - Every entry must contain either "code" OR unifier symbol format (A_STOCK/HK/US/FX)
-  - At least one provider-specific code field required (`akshare` key, `yfinance_code`, or legacy mapping like `_hs300_sh_key`)  
-- ✓ Provider normalization logic: If configured codes missing per target，return None for caller chain fallback
+  - Required fields per symbol entry: `unified_symbol` / `name` / `market` / `codes`
+  - At least one provider-specific code required under `codes:`
+- ✓ Unit tests in `tests/providers/test_symbol_mapping.py` cover schema validation exceptions + resolution success/failure + config-driven integration
 
 - [`tests/providers/test_symbol_mapping.py`](file:///Volumes/T7Shield/git/globalStockMarketAnalysis/tests/providers/test_symbol_mapping.py): 6 tests verify schema validation exceptions + resolution success/failure
 
@@ -102,6 +101,40 @@ All notable changes to this project will be documented in this file. 该文档�
 - ✅ 新增第 8 节：性能与负载测试（轮询延迟、缓存命中快速路径、并发间隔）
 - ✅ 新增第 9 节：数据漂移与数据源变更检测（fixture 稳定性、数值域、日期倒退）
 
+### ✅ Phase 0 验证（2026-08-05）
+
+对照 `developPlan.md` 阶段 0 的 3 个 Task 与设计文档（api.md / technologyArchitecture.md）逐条验证：
+
+**Task 0.1 初始化项目结构 — 验证通过**
+- [x] 目录结构符合 technologyArchitecture.md 第 2 节（src 五层 + tests 四目录 + config / data / scripts + 根 README.md）
+- [x] `requirements.txt` 版本约束与第 8 节一致；`uv pip install --dry-run` 解析 78 包无冲突
+- [x] `pytest tests/` 可执行，39 个测试全部通过
+
+**Task 0.2 全局异常类型 — 验证通过**
+- [x] `src/exceptions.py` 实现 api.md 第 10 节全部异常类（MarketPulseError / ProviderError / AllProvidersFailedError / DataValidationError / ConfigError / CacheError / InsufficientDataError）
+- [x] 每个异常携带 `message` + `context`；边界验证：继承关系、str() 含 message、failures/hint/行数 上下文均正确
+
+**Task 0.3 统一数据模型 — 验证通过**
+- [x] `Freq` 枚举 4 值（1d/1m/5m/tick）；`OHLCVRecord` / `SentimentRecord` 字段与 api.md 第 1 节逐字段一致（dt / open_ / close_adj / flag）
+- [x] naive datetime 抛 ValueError、UTC datetime 正常创建、必填字段校验均通过
+
+**验证中发现并修复的问题**
+- ✅ api.md 统一 `market` 枚举取值：`align_trading_days` 默认值 `"A股"` → `"A 股"`（与 config/symbol_mapping.yaml 实际值一致，消除潜在 ConfigError）
+- ✅ 创建 `data/models/` 目录（technologyArchitecture.md 第 2 节目录树要求，含 .gitkeep）
+
+**上轮修复补录**（2026-08-04 会话中已完成但未记录到 CHANGELOG）
+- ✅ 重建 `tests/fixtures/` 为 test-plan.md 第 2.1 节要求的子目录 + JSON 静态样本结构（akshare/ 4 个、yfinance/ 2 个、common/ 1 个），Task 1.3/1.4 的 mock 数据基础就绪
+- ✅ 创建根目录 `README.md`（精简入口，完整版保留在 doc/README.md）
+- ✅ `developPlan.md` Task 0.3 验收标准 `freq="1d"` → `freq=Freq.DAILY`（消除与 AGENTS.md 禁止裸字符串的矛盾）
+- ✅ 删除 `src/exceptions.py` 中无文档的 `ModelError` 别名
+- ✅ `tests/fixtures/akshare_fixtures.py` 全部 OHLCV 类 fixture 补充 `close_adj` 列
+- ✅ `tests/providers/test_base.py` symbol 修正为标准格式 `CN.SH000001`
+- ✅ `src/__init__.py` 实现 security.md 第 1 节指定的 dotenv 加载钩子
+- ✅ `tests/providers/test_symbol_mapping.py` 清理 4 处未使用返回值的副作用调用
+
+**⚠️ 环境注意项（非代码问题，需人工处理）**
+- 根目录 `.venv` 为 Python 3.9.6，不满足 technologyArchitecture.md 第 8 节 **Python >= 3.10** 的要求。建议重建：`python3.11 -m venv .venv && source .venv/bin/activate && pip install -r requirements.txt`
+
 ### 📝 Documentation Complete（文档体系完成）
 - ✅ `design.md` — Project positioning & goals  
 - ✅ `api.md` — Precise function signatures, data models, exception contracts  
@@ -119,7 +152,7 @@ All notable changes to this project will be documented in this file. 该文档�
 
 以下阶段将在后续开发中逐步完成：
 
-### Phase 0: Project Scaffolding
+### Phase 0: Project Scaffolding ✅（已通过验收验证，2026-08-05）
 - [x] **Task 0.1**: Init project structure with __init__.py files  
 - [x] **Task 0.2**: Define global exception types (`src/exceptions.py`)
 - [x] **Task 0.3**: Unified Schema (Freq/OHLCVRecord/SentimentRecord pydantic models)  

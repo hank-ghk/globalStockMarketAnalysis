@@ -140,7 +140,7 @@ def load_symbol_mapping(path: str = "config/symbol_mapping.yaml") -> dict:
 symbols:
   - unified_symbol: "CN.SH000001"
     name: "上证综指"
-    market: "A股"
+    market: "A 股"          # market 枚举取值：A 股 / 港股 / 美股 / 外汇（与 config/symbol_mapping.yaml 一致）
     codes:
       akshare: "sh000001"
       yfinance: "000001.SS"
@@ -325,15 +325,16 @@ def to_local_time(df: pd.DataFrame, dt_col: str = "dt", tz: str = "Asia/Shanghai
 def align_trading_days(
     df: pd.DataFrame,
     on_col: str = "dt",
-    target_market: str = "A股",
+    target_market: str = "A 股",
     ffilled_cols: list[str] | None = None,
 ) -> pd.DataFrame:
     """
     以 target_market 的交易日为基准对齐多市场序列（同 df 内多标的或多列时由调用方先合并）。
     对 ffilled_cols 中的列做前向填充（仅限指数类序列）；对齐后仍缺失的行剔除。
     返回按 dt 升序的对齐后 DataFrame；行数不足时由分析层入口抛 InsufficientDataError。
+    target_market 取值必须与 symbol_mapping.yaml 的 market 字段一致：A 股 / 港股 / 美股 / 外汇。
     异常:
-        ConfigError: target_market 不在 symbol_mapping.yaml 的 market 枚举中
+        ConfigError: target_market 不在 market 枚举中
     """
     ...
 ```

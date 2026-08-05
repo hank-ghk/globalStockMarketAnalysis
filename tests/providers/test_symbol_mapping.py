@@ -5,10 +5,7 @@ import pytest
 
 def test_resolve_symbol_akshare_returns_correct_code():
     """验收标准：resolve_symbol('CN.SH000001', 'akshare') == 'sh000001'"""
-    from src.providers.base import resolve_symbol, load_symbol_mapping
-
-    # Force fresh cache for clean test
-    mapping = load_symbol_mapping()
+    from src.providers.base import resolve_symbol
 
     result = resolve_symbol("CN.SH000001", "akshare")
     assert result == "sh000001"
@@ -16,9 +13,7 @@ def test_resolve_symbol_akshare_returns_correct_code():
 
 def test_resolve_symbol_yfinance_returns_correct_code():
     """测试：resolve_symbol 对 yfinance provider 也正确返回"""
-    from src.providers.base import resolve_symbol, load_symbol_mapping
-
-    mapping = load_symbol_mapping()
+    from src.providers.base import resolve_symbol
 
     result = resolve_symbol("HK.HSI", "yfinance")
     assert result == "^HSI"
@@ -26,10 +21,8 @@ def test_resolve_symbol_yfinance_returns_correct_code():
 
 def test_resolve_symbol_nonexistent_unified_symbol_raises_config_error():
     """验收标准：resolve_symbol('NONEXISTENT.XXXXX', 'akshare') 抛出 ConfigError"""
-    from src.providers.base import resolve_symbol, load_symbol_mapping
+    from src.providers.base import resolve_symbol
     from src.exceptions import ConfigError
-
-    mapping = load_symbol_mapping()
 
     with pytest.raises(ConfigError) as exc_info:
         resolve_symbol("NONEXISTENT.XXXXX", "akshare")
@@ -39,10 +32,8 @@ def test_resolve_symbol_nonexistent_unified_symbol_raises_config_error():
 
 def test_resolve_symbol_missing_provider_for_symbol_raises_config_error():
     """测试：symbol 存在但 provider 没有对应代码时抛出 ConfigError"""
-    from src.providers.base import resolve_symbol, load_symbol_mapping
+    from src.providers.base import resolve_symbol
     from src.exceptions import ConfigError
-
-    mapping = load_symbol_mapping()
 
     with pytest.raises(ConfigError) as exc_info:
         resolve_symbol("CN.SH000300", "yfinance")

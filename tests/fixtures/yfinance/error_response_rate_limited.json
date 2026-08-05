@@ -1,0 +1,6 @@
+{
+  "error": "rate_limited",
+  "code": 429,
+  "message": "Too Many Requests: Yahoo Finance API request limit exceeded",
+  "retry_after_seconds": 60
+}

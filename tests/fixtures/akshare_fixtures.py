@@ -3,6 +3,11 @@ AkShare Provider 专用 fixture 工具。
 
 所有测试必须使用这些 mock 数据，不依赖真实网络请求。
 模拟 AkShare v1.x 常见 API 返回的 DataFrame 格式。
+
+说明：
+- 本文件提供 fixture *生成器*（函数），用于灵活构造任意尺寸的测试数据；
+- 静态 JSON 静态样本位于 tests/fixtures/akshare/ 等子目录（见 doc/test-plan.md 第 2.1 节），
+  两者数据口径一致，Provider 测试可按需选择使用方式。
 """
 from __future__ import annotations
 
@@ -23,6 +28,7 @@ def make_ohlcv_df(
 
     AkShare 常见列名约定：
       date, open, high, low, close, volume(或turnover), amplitude, pctChg, change, turnover...
+    close_adj 为后复权收盘价（指数类标的与 close 相同；个股由复权接口提供，Provider 负责换算）。
     """
     dates = pd.date_range(start, end, freq="B")  # 交易日，跳过周末
     return pd.DataFrame(
@@ -32,6 +38,7 @@ def make_ohlcv_df(
             "high": [3010.0 + i * 1.2 for i in range(len(dates))],
             "low": [2990.0 + i * 1.8 for i in range(len(dates))],
             "close": [3005.0 + i * 1.6 for i in range(len(dates))],
+            "close_adj": [3005.0 + i * 1.6 for i in range(len(dates))],
             "volume": [1.0e9 + i * 1e7 for i in range(len(dates))],
             "amount": [5.0e8 + i * 5e6 for i in range(len(dates))],
             "amplitude": [str(0.5 + i * 0.01) for i in range(len(dates))],
@@ -55,6 +62,7 @@ def make_hk_ohlcv_df(start: str = "2024-01-01", end: str = "2024-01-10") -> pd.D
             "high": [16200.0 + i * 48.0 for i in range(len(dates))],
             "low": [15800.0 + i * 52.0 for i in range(len(dates))],
             "close": [16100.0 + i * 51.0 for i in range(len(dates))],
+            "close_adj": [16100.0 + i * 51.0 for i in range(len(dates))],
             "volume": [5e8 + i * 5e6 for i in range(len(dates))],
             "turnover": [2.5e8 + i * 2e6 for i in range(len(dates))],
         }
@@ -74,6 +82,7 @@ def make_us_index_ohlcv_df(start: str = "2024-01-01", end: str = "2024-01-10") -
             "high": [4550.0 + i * 9.0 for i in range(len(dates))],
             "low": [4480.0 + i * 11.0 for i in range(len(dates))],
             "close": [4530.0 + i * 10.5 for i in range(len(dates))],
+            "close_adj": [4530.0 + i * 10.5 for i in range(len(dates))],
             "volume": [2e9 + i * 2e7 for i in range(len(dates))],
         }
     )
@@ -146,6 +155,7 @@ def make_fx_ohlcv_df(start: str = "2024-01-01", end: str = "2024-01-10") -> pd.D
             "high": [7.12 + i * 0.004 for i in range(len(dates))],
             "low": [7.08 + i * 0.006 for i in range(len(dates))],
             "close": [7.11 + i * 0.005 for i in range(len(dates))],
+            "close_adj": [7.11 + i * 0.005 for i in range(len(dates))],
         }
     )
 

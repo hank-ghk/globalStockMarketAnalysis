@@ -1,0 +1,10 @@
+{
+  "error": "timeout",
+  "message": "Connection to eastmoney API timed out after 10 seconds",
+  "url": "https://push2his.eastmoney.com/api/qt/stock/kline/get",
+  "params": {
+    "secid": "1.000001",
+    "klt": "101",
+    "fqt": "0"
+  }
+}

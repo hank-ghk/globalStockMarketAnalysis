@@ -1,0 +1,52 @@
+[
+  {
+    "date": "2024-01-02",
+    "open": 10.5,
+    "high": 11.0,
+    "low": 10.4,
+    "close": 10.9,
+    "close_adj": 10.9,
+    "volume": 8000000.0,
+    "flag": "LIMIT_UP"
+  },
+  {
+    "date": "2024-01-03",
+    "open": 11.0,
+    "high": 11.1,
+    "low": 10.8,
+    "close": 10.85,
+    "close_adj": 10.85,
+    "volume": 5000000.0,
+    "flag": null
+  },
+  {
+    "date": "2024-01-04",
+    "open": null,
+    "high": null,
+    "low": null,
+    "close": null,
+    "close_adj": null,
+    "volume": null,
+    "flag": "SUSPENDED"
+  },
+  {
+    "date": "2024-01-05",
+    "open": 10.7,
+    "high": 10.75,
+    "low": 9.8,
+    "close": 9.85,
+    "close_adj": 9.85,
+    "volume": 10000000.0,
+    "flag": "LIMIT_DOWN"
+  },
+  {
+    "date": "2024-01-08",
+    "open": 9.85,
+    "high": 10.2,
+    "low": 9.8,
+    "close": 10.1,
+    "close_adj": 10.1,
+    "volume": 7000000.0,
+    "flag": null
+  }
+]
